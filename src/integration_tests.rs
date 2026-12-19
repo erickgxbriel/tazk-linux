@@ -376,6 +376,38 @@ fn context_delete_task_and_habit_removes_related_records() {
 }
 
 #[test]
+fn background_reminder_poll_fires_task_and_habit_once() {
+    use crate::app::collect_due_notifications;
+
+    let task = sample_task("Lembrete tarefa", Some(20_000), Some(600), "task-bg");
+    let mut habit = sample_habit("Lembrete hábito", "habit-bg");
+    habit.reminder_hour = Some(9);
+    habit.reminder_minute = Some(45);
+
+    let mut fired = HashSet::new();
+    let first = collect_due_notifications(
+        std::slice::from_ref(&task),
+        std::slice::from_ref(&habit),
+        20_000,
+        585,
+        &mut fired,
+    );
+    assert_eq!(first.len(), 2, "task and habit reminders should fire");
+    assert!(first
+        .iter()
+        .any(|(summary, body)| summary == "Lembrete tarefa" && body == "15 min"));
+    assert!(first
+        .iter()
+        .any(|(summary, body)| summary == "Lembrete hábito" && body == "Tazk"));
+
+    let second = collect_due_notifications(&[task], &[habit], 20_000, 585, &mut fired);
+    assert!(
+        second.is_empty(),
+        "already fired reminders must not fire twice"
+    );
+}
+
+#[test]
 fn soft_delete_tombstone_wins_in_lww_sync_and_stays_hidden_in_ui() {
     let local_db = Database::open_in_memory().expect("local db");
     let peer_db = Database::open_in_memory().expect("peer db");

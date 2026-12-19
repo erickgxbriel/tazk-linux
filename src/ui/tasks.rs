@@ -593,8 +593,6 @@ pub fn render_task_editor(
     let title_focused = app.task_title_focus.is_focused(window);
     let notes_focused = app.task_notes_focus.is_focused(window);
     let tags_focused = app.task_tags_focus.is_focused(window);
-    let date_focused = app.task_date_focus.is_focused(window);
-    let time_focused = app.task_time_focus.is_focused(window);
     let dur_focused = app.task_duration_focus.is_focused(window);
     let pomo_focused = app.task_pomo_focus.is_focused(window);
     let rem_focused = app.task_reminders_focus.is_focused(window);
@@ -800,47 +798,109 @@ pub fn render_task_editor(
             cx,
         ))
         .child(label_field(s.field_priority, priority_row, cx))
-        .child(
-            div()
-                .flex()
-                .gap(theme.metrics.gap_sm)
-                .child(div().flex_1().child(label_field(
-                    s.field_due_date,
-                    text_field(
-                        "task-date-input",
-                        &draft.due_date_text,
-                        "YYYY-MM-DD",
-                        &app.task_date_focus,
-                        date_focused,
-                        window,
-                        cx,
-                        |this, ev, _, cx| {
-                            if apply_key_to_buffer(&mut this.task_draft.due_date_text, &ev, cx) {
+        .child(label_field(
+            s.picker_date_title,
+            {
+                let today = today_epoch_day();
+                let has_schedule = draft.due_date_epoch_day.is_some()
+                    || draft.due_time_minutes.is_some()
+                    || draft.recurrence_rule != TaskRecurrenceRule::None;
+                let summary =
+                    crate::ui::components::date_time_picker::format_schedule_summary(
+                        draft.due_date_epoch_day,
+                        draft.due_time_minutes,
+                        draft.recurrence_rule,
+                        today,
+                        &s,
+                    );
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(theme.metrics.gap_xs)
+                    .child(
+                        div()
+                            .id("task-schedule-btn")
+                            .flex_1()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .px(px(12.))
+                            .py(px(8.))
+                            .rounded(theme.radius)
+                            .bg(theme.secondary)
+                            .border_1()
+                            .border_color(if has_schedule {
+                                theme.primary
+                            } else {
+                                theme.border
+                            })
+                            .cursor_pointer()
+                            .hover(move |st| st.bg(theme.secondary_hover))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.date_picker = Some(
+                                    crate::ui::components::date_time_picker::DatePickerDraft::from_task(
+                                        this.task_draft.due_date_epoch_day,
+                                        this.task_draft.due_time_minutes,
+                                        this.task_draft.recurrence_rule,
+                                    ),
+                                );
                                 cx.notify();
-                            }
-                        },
-                    ),
-                    cx,
-                )))
-                .child(div().flex_1().child(label_field(
-                    s.field_due_time,
-                    text_field(
-                        "task-time-input",
-                        &draft.due_time_text,
-                        "HH:MM",
-                        &app.task_time_focus,
-                        time_focused,
-                        window,
-                        cx,
-                        |this, ev, _, cx| {
-                            if apply_key_to_buffer(&mut this.task_draft.due_time_text, &ev, cx) {
-                                cx.notify();
-                            }
-                        },
-                    ),
-                    cx,
-                ))),
-        )
+                            }))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.))
+                                    .child(icon(
+                                        "icons/calendar.svg",
+                                        px(14.),
+                                        if has_schedule {
+                                            theme.primary
+                                        } else {
+                                            theme.muted_foreground
+                                        },
+                                    ))
+                                    .child(
+                                        div()
+                                            .text_size(theme.metrics.text_sm)
+                                            .text_color(if has_schedule {
+                                                theme.foreground
+                                            } else {
+                                                theme.muted_foreground
+                                            })
+                                            .child(summary),
+                                    ),
+                            )
+                            .child(icon(
+                                "icons/chevron-right.svg",
+                                px(14.),
+                                theme.muted_foreground,
+                            )),
+                    )
+                    .when(has_schedule, |this| {
+                        this.child(
+                            div()
+                                .id("task-schedule-clear")
+                                .w(px(32.))
+                                .h(px(32.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(theme.radius)
+                                .cursor_pointer()
+                                .hover(move |st| st.bg(theme.secondary_hover))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.task_draft.due_date_epoch_day = None;
+                                    this.task_draft.due_time_minutes = None;
+                                    this.task_draft.recurrence_rule = TaskRecurrenceRule::None;
+                                    cx.notify();
+                                }))
+                                .child(icon("icons/x.svg", px(14.), theme.muted_foreground)),
+                        )
+                    })
+            },
+            cx,
+        ))
         .child(
             div()
                 .flex()

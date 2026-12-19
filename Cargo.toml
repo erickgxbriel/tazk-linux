@@ -19,6 +19,9 @@ chrono = { version = "0.4", features = ["serde"] }
 directories = "5"
 notify-rust = "4"
 rfd = "0.15"
+async-channel = "2"
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+png = "0.18"
 
 [dev-dependencies]
 proptest = "1"

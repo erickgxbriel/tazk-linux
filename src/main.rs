@@ -9,41 +9,60 @@ mod model;
 #[cfg(test)]
 mod property_tests;
 mod theme;
+mod tray;
 mod ui;
 
 use app::TazkApp;
 use data::prefs::UserPrefs;
-use gpui::{px, size, App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
-use theme::{Theme, WindowBlur};
+use gpui::{App, AppContext as _, QuitMode};
+use theme::Theme;
 
 fn main() {
     gpui_platform::application()
         .with_assets(icons::LucideAssets)
+        .with_quit_mode(QuitMode::Explicit)
         .run(|cx: &mut App| {
+            cx.set_quit_mode(QuitMode::Explicit);
             let prefs = UserPrefs::load();
+            tray::set_close_to_tray(prefs.close_to_tray);
             let initial_theme = Theme::from_prefs(&prefs);
-            let background = initial_theme.window_background();
             cx.set_global(initial_theme);
 
-            let bounds = Bounds::centered(None, size(px(1140.), px(740.)), cx);
-            cx.open_window(
-                WindowOptions {
-                    app_id: Some("tazk".into()),
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    window_min_size: Some(size(px(820.), px(560.))),
-                    window_background: background,
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("Tazk".into()),
-                        appears_transparent: true,
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                },
-                |window, cx| {
-                    WindowBlur::update(window, cx);
-                    cx.new(|cx| TazkApp::new(prefs, window, cx))
-                },
-            )
+            let (tray_handle, tray_rx) = tray::spawn_tray(prefs.language);
+            let app_entity = cx.new(|cx| TazkApp::new(prefs, cx));
+            cx.set_global(tray::TrayRuntime {
+                tray: tray_handle,
+                app: app_entity.clone(),
+                window: None,
+            });
+            app::open_main_window(cx, app_entity);
+
+            // With QuitMode::Explicit, closing the last window only quits when
+            // close_to_tray is disabled; otherwise the app stays alive in the tray.
+            cx.on_window_closed(|cx, _window_id| {
+                if cx.windows().is_empty() {
+                    if cx.has_global::<tray::TrayRuntime>() {
+                        cx.global_mut::<tray::TrayRuntime>().window = None;
+                    }
+                    if !tray::close_to_tray_enabled() {
+                        if let Some(runtime) = cx.try_global::<tray::TrayRuntime>() {
+                            runtime.tray.shutdown();
+                        }
+                        cx.quit();
+                    }
+                }
+            })
+            .detach();
+
+            cx.spawn(async move |cx: &mut gpui::AsyncApp| {
+                while let Ok(action) = tray_rx.recv().await {
+                    let quit = action == tray::TrayAction::Quit;
+                    cx.update(|cx| tray::dispatch_tray_action(action, cx));
+                    if quit {
+                        break;
+                    }
+                }
+            })
             .detach();
 
             cx.activate(true);

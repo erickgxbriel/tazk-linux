@@ -57,6 +57,8 @@ pub struct UserPrefs {
     pub rounding: String,
     #[serde(default)]
     pub syncthing_dir: String,
+    #[serde(default)]
+    pub close_to_tray: bool,
 }
 
 impl Default for UserPrefs {
@@ -72,6 +74,7 @@ impl Default for UserPrefs {
             window_opacity: DEFAULT_WINDOW_OPACITY,
             rounding: default_rounding(),
             syncthing_dir: String::new(),
+            close_to_tray: false,
         }
     }
 }
@@ -135,6 +138,29 @@ mod tests {
         assert!(parsed.window_blur);
         assert!((parsed.window_opacity - DEFAULT_WINDOW_OPACITY).abs() < f32::EPSILON);
         assert_eq!(parsed.rounding, "rounded");
+        assert!(
+            !parsed.close_to_tray,
+            "legacy prefs must default close_to_tray to false"
+        );
+    }
+
+    #[test]
+    fn close_to_tray_roundtrips_through_json() {
+        let mut prefs = UserPrefs::default();
+        assert!(!prefs.close_to_tray, "default must be false");
+        prefs.close_to_tray = true;
+        let encoded = serde_json::to_string(&prefs).expect("serialize prefs");
+        let decoded: UserPrefs = serde_json::from_str(&encoded).expect("deserialize prefs");
+        assert!(decoded.close_to_tray);
+    }
+
+    #[test]
+    fn missing_close_to_tray_field_defaults_to_false() {
+        let raw = r#"{"user_name": "Ana", "language": "Es"}"#;
+        let parsed: UserPrefs = serde_json::from_str(raw).expect("minimal prefs should parse");
+        assert_eq!(parsed.user_name, "Ana");
+        assert_eq!(parsed.language, Language::Es);
+        assert!(!parsed.close_to_tray);
     }
 
     #[test]

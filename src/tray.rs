@@ -1,0 +1,344 @@
+use std::io::Cursor;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::LazyLock;
+
+use gpui::{AnyWindowHandle, App, Entity, Global, Window};
+use ksni::blocking::Handle as KsniHandle;
+use ksni::blocking::TrayMethods as _;
+use ksni::menu::StandardItem;
+use ksni::{Category, Icon, MenuItem, Status, Tray};
+
+use crate::app::TazkApp;
+use crate::data::prefs::Language;
+use crate::domain::focus_engine::{FocusPhase, FocusTimerEngine};
+use crate::i18n::strings;
+use crate::model::FocusMode;
+
+/// User-facing actions exposed by the StatusNotifierItem menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayAction {
+    Open,
+    StartPomodoro,
+    Quit,
+}
+
+/// High-level routing decision for a tray action, kept pure so it can be tested headlessly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayRoute {
+    ShowWindow,
+    ShowWindowAndStartPomodoro25,
+    Quit,
+}
+
+pub fn route_tray_action(action: TrayAction) -> TrayRoute {
+    match action {
+        TrayAction::Open => TrayRoute::ShowWindow,
+        TrayAction::StartPomodoro => TrayRoute::ShowWindowAndStartPomodoro25,
+        TrayAction::Quit => TrayRoute::Quit,
+    }
+}
+
+/// Starts a fresh 25-minute Pomodoro focus session (or resumes an idle/completed engine).
+pub fn start_pomodoro_25(engine: &mut FocusTimerEngine, now_millis: i64) {
+    if engine.phase != FocusPhase::Idle {
+        engine.reset_to_idle();
+    }
+    engine.set_mode(FocusMode::Pomodoro);
+    engine.select_preset(25, 5);
+    engine.start_or_resume(now_millis);
+}
+
+static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(false);
+
+pub fn set_close_to_tray(enabled: bool) {
+    CLOSE_TO_TRAY.store(enabled, Ordering::SeqCst);
+}
+
+pub fn close_to_tray_enabled() -> bool {
+    CLOSE_TO_TRAY.load(Ordering::SeqCst)
+}
+
+/// Global runtime bridge between the background tray service and the GPUI app.
+pub struct TrayRuntime {
+    pub tray: TrayHandle,
+    pub app: Entity<TazkApp>,
+    pub window: Option<AnyWindowHandle>,
+}
+
+impl Global for TrayRuntime {}
+
+pub struct TazkTray {
+    tx: async_channel::Sender<TrayAction>,
+    language: Language,
+}
+
+impl Tray for TazkTray {
+    fn id(&self) -> String {
+        "tazk".to_string()
+    }
+
+    fn category(&self) -> Category {
+        Category::ApplicationStatus
+    }
+
+    fn status(&self) -> Status {
+        Status::Active
+    }
+
+    fn title(&self) -> String {
+        "Tazk".to_string()
+    }
+
+    fn icon_name(&self) -> String {
+        // Leave empty so KDE Plasma renders `icon_pixmap` instead of looking up
+        // a missing "tazk" icon in the active system theme.
+        String::new()
+    }
+
+    fn icon_pixmap(&self) -> Vec<Icon> {
+        tray_icon().into_iter().collect()
+    }
+
+    fn activate(&mut self, _x: i32, _y: i32) {
+        let _ = self.tx.try_send(TrayAction::Open);
+    }
+
+    fn menu(&self) -> Vec<MenuItem<Self>> {
+        let s = strings(self.language);
+        vec![
+            menu_item(s.tray_open, TrayAction::Open),
+            menu_item(s.tray_pomodoro, TrayAction::StartPomodoro),
+            MenuItem::Separator,
+            menu_item(s.tray_quit, TrayAction::Quit),
+        ]
+    }
+}
+
+fn menu_item(label: &'static str, action: TrayAction) -> MenuItem<TazkTray> {
+    MenuItem::Standard(StandardItem {
+        label: label.to_string(),
+        activate: Box::new(move |tray| {
+            let _ = tray.tx.try_send(action);
+        }),
+        ..Default::default()
+    })
+}
+
+static TRAY_ICON: LazyLock<Option<Icon>> =
+    LazyLock::new(|| decode_icon(include_bytes!("../assets/tazk-icon-64.png")));
+
+fn tray_icon() -> Option<Icon> {
+    TRAY_ICON.clone()
+}
+
+fn decode_icon(png_bytes: &[u8]) -> Option<Icon> {
+    let decoder = png::Decoder::new(Cursor::new(png_bytes));
+    let mut reader = decoder.read_info().ok()?;
+    let size = reader.output_buffer_size()?;
+    let mut buffer = vec![0; size];
+    let info = reader.next_frame(&mut buffer).ok()?;
+    if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
+        return None;
+    }
+    let mut data = buffer[..info.buffer_size()].to_vec();
+    for pixel in data.as_chunks_mut::<4>().0 {
+        // ksni expects ARGB32; the PNG decodes to RGBA8.
+        pixel.rotate_right(1);
+    }
+    Some(Icon {
+        width: info.width as i32,
+        height: info.height as i32,
+        data,
+    })
+}
+
+#[derive(Clone)]
+pub struct TrayHandle {
+    handle: Option<KsniHandle<TazkTray>>,
+}
+
+impl TrayHandle {
+    /// Updates the menu language without blocking the GPUI render thread.
+    pub fn set_language(&self, language: Language) {
+        let Some(handle) = self.handle.clone() else {
+            return;
+        };
+        std::thread::spawn(move || {
+            let _ = handle.update(move |tray| {
+                tray.language = language;
+            });
+        });
+    }
+
+    pub fn shutdown(&self) {
+        if let Some(handle) = &self.handle {
+            let _ = handle.shutdown();
+        }
+    }
+}
+
+/// Spawns the StatusNotifierItem service on its own thread/runtime.
+/// Falls back gracefully (no tray, no panic) when D-Bus or the watcher is unavailable.
+pub fn spawn_tray(language: Language) -> (TrayHandle, async_channel::Receiver<TrayAction>) {
+    let (tx, rx) = async_channel::unbounded();
+    let tray = TazkTray { tx, language };
+    let handle = match tray.assume_sni_available(true).spawn() {
+        Ok(handle) => Some(handle),
+        Err(err) => {
+            eprintln!("tazk: system tray unavailable ({err}); continuing without tray");
+            None
+        }
+    };
+    (TrayHandle { handle }, rx)
+}
+
+/// Registers close-to-tray interception and tracks the live window handle for reopening.
+pub fn register_window(window: &mut Window, cx: &mut App) {
+    let handle = window.window_handle();
+    if cx.has_global::<TrayRuntime>() {
+        cx.global_mut::<TrayRuntime>().window = Some(handle);
+    }
+    window.on_window_should_close(&*cx, |_window, _cx| {
+        // Always return `true` so Wayland destroys the window asynchronously via
+        // `callbacks.close` instead of synchronously inside `xdg_toplevel::Event::Close`.
+        // Keeping the process alive when `close_to_tray` is true is handled by
+        // `QuitMode::Explicit` and `on_window_closed`.
+        true
+    });
+}
+
+/// Ensures the main window exists and is activated. Returns `true` if it had to be reopened.
+pub fn ensure_main_window(cx: &mut App) -> bool {
+    let (app, current_window) = {
+        let Some(runtime) = cx.try_global::<TrayRuntime>() else {
+            return false;
+        };
+        (runtime.app.clone(), runtime.window)
+    };
+    if let Some(handle) = current_window {
+        if handle
+            .update(cx, |_, window, _| {
+                window.activate_window();
+            })
+            .is_ok()
+        {
+            return false;
+        }
+    }
+    crate::app::open_main_window(cx, app);
+    true
+}
+
+pub fn update_tray_language(language: Language, cx: &App) {
+    if let Some(runtime) = cx.try_global::<TrayRuntime>() {
+        runtime.tray.set_language(language);
+    }
+}
+
+pub fn dispatch_tray_action(action: TrayAction, cx: &mut App) {
+    match route_tray_action(action) {
+        TrayRoute::ShowWindow => {
+            ensure_main_window(cx);
+        }
+        TrayRoute::ShowWindowAndStartPomodoro25 => {
+            ensure_main_window(cx);
+            if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
+                app.update(cx, |app, cx| app.start_tray_pomodoro(cx));
+            }
+        }
+        TrayRoute::Quit => {
+            if let Some(runtime) = cx.try_global::<TrayRuntime>() {
+                runtime.tray.shutdown();
+            }
+            cx.quit();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::prefs::Language;
+    use crate::domain::focus_engine::FocusPhase;
+    use crate::model::FocusMode;
+
+    #[test]
+    fn tray_menu_labels_follow_active_language() {
+        let (tx, _rx) = async_channel::unbounded();
+        for (lang, expected) in [
+            (Language::PtBr, ["Abrir", "Pomodoro 25m", "Sair"]),
+            (Language::En, ["Open", "Pomodoro 25m", "Quit"]),
+            (Language::Es, ["Abrir", "Pomodoro 25m", "Salir"]),
+        ] {
+            let tray = TazkTray {
+                tx: tx.clone(),
+                language: lang,
+            };
+            let labels: Vec<String> = tray
+                .menu()
+                .into_iter()
+                .filter_map(|item| match item {
+                    MenuItem::Standard(item) => Some(item.label),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(labels, expected, "menu labels for {lang:?}");
+        }
+    }
+
+    #[test]
+    fn tray_icon_name_is_empty_so_plasma_uses_pixmap() {
+        let (tx, _rx) = async_channel::unbounded();
+        let tray = TazkTray {
+            tx,
+            language: Language::PtBr,
+        };
+        assert_eq!(tray.icon_name(), "");
+        let pixmaps = tray.icon_pixmap();
+        assert_eq!(pixmaps.len(), 1);
+        assert_eq!(pixmaps[0].width, 64);
+        assert_eq!(pixmaps[0].height, 64);
+        assert_eq!(pixmaps[0].data.len(), 64 * 64 * 4);
+    }
+
+    #[test]
+    fn tray_icon_fallback_decodes_embedded_png_as_argb() {
+        let icon = tray_icon().expect("embedded PNG should decode");
+        assert_eq!(icon.width, 64);
+        assert_eq!(icon.height, 64);
+        assert_eq!(icon.data.len(), 64 * 64 * 4);
+    }
+
+    #[test]
+    fn tray_action_routing_matches_spec() {
+        assert_eq!(route_tray_action(TrayAction::Open), TrayRoute::ShowWindow);
+        assert_eq!(
+            route_tray_action(TrayAction::StartPomodoro),
+            TrayRoute::ShowWindowAndStartPomodoro25
+        );
+        assert_eq!(route_tray_action(TrayAction::Quit), TrayRoute::Quit);
+    }
+
+    #[test]
+    fn tray_pomodoro_action_starts_25_minute_session() {
+        let mut engine = FocusTimerEngine::default();
+        engine.set_mode(FocusMode::Stopwatch);
+        start_pomodoro_25(&mut engine, 42_000);
+        assert_eq!(engine.mode, FocusMode::Pomodoro);
+        assert_eq!(engine.phase, FocusPhase::FocusRunning);
+        assert_eq!(engine.focus_duration_minutes, 25);
+        assert_eq!(engine.break_duration_minutes, 5);
+        assert_eq!(engine.remaining_seconds, 25 * 60);
+        assert_eq!(engine.started_at_millis, 42_000);
+    }
+
+    #[test]
+    fn close_to_tray_flag_roundtrips() {
+        let previous = close_to_tray_enabled();
+        set_close_to_tray(true);
+        assert!(close_to_tray_enabled());
+        set_close_to_tray(false);
+        assert!(!close_to_tray_enabled());
+        set_close_to_tray(previous);
+    }
+}

@@ -214,6 +214,21 @@ pub fn render_settings_overlay(
         )
         .child(section_title(s.settings_rounding, cx))
         .child(rounding_row)
+        // System tray
+        .child(section_title(s.settings_tray_section, cx))
+        .child(toggle_row(
+            "toggle-close-to-tray",
+            s.settings_close_to_tray,
+            app.prefs.close_to_tray,
+            false,
+            cx,
+            cx.listener(|this, _, _, cx| {
+                this.prefs.close_to_tray = !this.prefs.close_to_tray;
+                crate::tray::set_close_to_tray(this.prefs.close_to_tray);
+                let _ = this.prefs.save();
+                cx.notify();
+            }),
+        ))
         // Focus Preferences
         .child(section_title(s.settings_focus_section, cx))
         .child(

@@ -645,7 +645,6 @@ pub fn render_habit_editor(
     let name_focused = app.habit_name_focus.is_focused(window);
     let unit_focused = app.habit_unit_focus.is_focused(window);
     let goal_focused = app.habit_goal_focus.is_focused(window);
-    let reminder_focused = app.habit_reminder_focus.is_focused(window);
     let edit_id = draft.editing_id;
 
     let section_row = div()
@@ -897,28 +896,116 @@ pub fn render_habit_editor(
         .child(
             div()
                 .flex()
-                .items_center()
-                .gap(theme.metrics.gap_sm)
+                .flex_col()
+                .gap(px(6.))
                 .child(
                     div()
-                        .text_size(theme.metrics.text_xs)
-                        .text_color(theme.muted_foreground)
-                        .child(s.habit_reminder_time),
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(theme.metrics.gap_sm)
+                        .child(
+                            div()
+                                .text_size(theme.metrics.text_xs)
+                                .text_color(theme.muted_foreground)
+                                .child(s.field_due_time),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(
+                                    div()
+                                        .id("habit-reminder-btn")
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(6.))
+                                        .px(px(10.))
+                                        .py(px(6.))
+                                        .rounded(theme.radius)
+                                        .bg(theme.secondary)
+                                        .border_1()
+                                        .border_color(if draft.reminder_time_minutes.is_some() {
+                                            theme.primary
+                                        } else {
+                                            theme.border
+                                        })
+                                        .cursor_pointer()
+                                        .hover(move |st| st.bg(theme.secondary_hover))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.habit_time_picker_open =
+                                                !this.habit_time_picker_open;
+                                            cx.notify();
+                                        }))
+                                        .child(icon(
+                                            "icons/clock.svg",
+                                            px(14.),
+                                            if draft.reminder_time_minutes.is_some() {
+                                                theme.primary
+                                            } else {
+                                                theme.muted_foreground
+                                            },
+                                        ))
+                                        .child(
+                                            div()
+                                                .text_size(theme.metrics.text_sm)
+                                                .text_color(
+                                                    if draft.reminder_time_minutes.is_some() {
+                                                        theme.foreground
+                                                    } else {
+                                                        theme.muted_foreground
+                                                    },
+                                                )
+                                                .child(
+                                                    draft
+                                                        .reminder_time_minutes
+                                                        .map(crate::ui::components::date_time_picker::format_time_minutes)
+                                                        .unwrap_or_else(|| {
+                                                            s.picker_none.to_string()
+                                                        }),
+                                                ),
+                                        ),
+                                )
+                                .when(draft.reminder_time_minutes.is_some(), |this| {
+                                    this.child(
+                                        div()
+                                            .id("habit-reminder-clear")
+                                            .w(px(26.))
+                                            .h(px(26.))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded(theme.radius_sm)
+                                            .cursor_pointer()
+                                            .hover(move |st| st.bg(theme.secondary_hover))
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.habit_draft.reminder_time_minutes = None;
+                                                cx.notify();
+                                            }))
+                                            .child(icon(
+                                                "icons/x.svg",
+                                                px(13.),
+                                                theme.muted_foreground,
+                                            )),
+                                    )
+                                }),
+                        ),
                 )
-                .child(div().w(px(120.)).child(text_field(
-                    "habit-reminder-input",
-                    &draft.reminder_time_text,
-                    "HH:MM",
-                    &app.habit_reminder_focus,
-                    reminder_focused,
-                    window,
-                    cx,
-                    |this, ev, _, cx| {
-                        if apply_key_to_buffer(&mut this.habit_draft.reminder_time_text, &ev, cx) {
-                            cx.notify();
-                        }
-                    },
-                ))),
+                .when(app.habit_time_picker_open, |this| {
+                    this.child(
+                        crate::ui::components::date_time_picker::render_time_picker_panel(
+                            "habit-time",
+                            draft.reminder_time_minutes,
+                            app.prefs.language,
+                            cx,
+                            |this, new_time, cx| {
+                                this.habit_draft.reminder_time_minutes = new_time;
+                                cx.notify();
+                            },
+                        ),
+                    )
+                }),
         )
         .child(
             div()

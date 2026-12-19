@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use chrono::{Local, NaiveDate, Timelike, Utc};
+use chrono::{Local, Timelike, Utc};
 use gpui::prelude::*;
 use gpui::{div, px, Context, FocusHandle, KeyDownEvent, Task as GpuiTask, Window};
 
@@ -10,9 +10,7 @@ use crate::data::db::Database;
 use crate::data::prefs::{FocusAlertMode, Language, UserPrefs};
 use crate::domain::focus_engine::{FocusAlertEvent, FocusTimerEngine};
 use crate::domain::markdown::toggle_checklist_line;
-use crate::domain::recurrence::{
-    date_to_epoch_day, epoch_day_to_date, next_due_epoch_day, today_epoch_day,
-};
+use crate::domain::recurrence::{next_due_epoch_day, today_epoch_day};
 use crate::domain::reminders::{collect_due_habit_reminders, collect_due_reminders, ReminderKey};
 use crate::i18n::strings;
 use crate::model::{
@@ -64,8 +62,8 @@ pub struct TaskDraft {
     pub tags: String,
     pub is_alarm: bool,
     pub priority: TaskPriority,
-    pub due_date_text: String,
-    pub due_time_text: String,
+    pub due_date_epoch_day: Option<i64>,
+    pub due_time_minutes: Option<i32>,
     pub duration_text: String,
     pub estimated_pomodoros_text: String,
     pub reminder_offsets_text: String,
@@ -93,7 +91,7 @@ pub struct HabitDraft {
     pub daily_target_count: i32,
     pub goal_days_text: String,
     pub unit_label: String,
-    pub reminder_time_text: String,
+    pub reminder_time_minutes: Option<i32>,
 }
 
 impl Default for HabitDraft {
@@ -108,7 +106,7 @@ impl Default for HabitDraft {
             daily_target_count: 1,
             goal_days_text: String::new(),
             unit_label: String::new(),
-            reminder_time_text: String::new(),
+            reminder_time_minutes: None,
         }
     }
 }
@@ -142,6 +140,8 @@ pub struct TazkApp {
     pub active_tab: Tab,
     pub task_filter: TaskFilter,
     pub overlay: Option<Overlay>,
+    pub date_picker: Option<crate::ui::components::date_time_picker::DatePickerDraft>,
+    pub habit_time_picker_open: bool,
     pub context_menu: Option<ContextMenuState>,
     pub view_generation: u64,
 
@@ -179,8 +179,6 @@ pub struct TazkApp {
     pub task_title_focus: FocusHandle,
     pub task_notes_focus: FocusHandle,
     pub task_tags_focus: FocusHandle,
-    pub task_date_focus: FocusHandle,
-    pub task_time_focus: FocusHandle,
     pub task_duration_focus: FocusHandle,
     pub task_pomo_focus: FocusHandle,
     pub task_reminders_focus: FocusHandle,
@@ -190,7 +188,6 @@ pub struct TazkApp {
     pub habit_name_focus: FocusHandle,
     pub habit_unit_focus: FocusHandle,
     pub habit_goal_focus: FocusHandle,
-    pub habit_reminder_focus: FocusHandle,
     pub note_title_focus: FocusHandle,
     pub note_content_focus: FocusHandle,
     pub note_tags_focus: FocusHandle,
@@ -201,7 +198,8 @@ pub struct TazkApp {
 }
 
 impl TazkApp {
-    pub fn new(prefs: UserPrefs, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(prefs: UserPrefs, cx: &mut Context<Self>) -> Self {
+        crate::tray::set_close_to_tray(prefs.close_to_tray);
         let db = Database::open_default()
             .unwrap_or_else(|_| Database::open_in_memory().expect("in-memory sqlite"));
 
@@ -214,7 +212,6 @@ impl TazkApp {
         let focus_sessions = db.get_all_focus_sessions().unwrap_or_default();
 
         let root_focus = cx.focus_handle();
-        root_focus.focus(window, cx);
 
         let tick_task = cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
@@ -232,6 +229,8 @@ impl TazkApp {
             active_tab: Tab::Tasks,
             task_filter: TaskFilter::Inbox,
             overlay: None,
+            date_picker: None,
+            habit_time_picker_open: false,
             context_menu: None,
             view_generation: 0,
             tasks,
@@ -263,8 +262,6 @@ impl TazkApp {
             task_title_focus: cx.focus_handle(),
             task_notes_focus: cx.focus_handle(),
             task_tags_focus: cx.focus_handle(),
-            task_date_focus: cx.focus_handle(),
-            task_time_focus: cx.focus_handle(),
             task_duration_focus: cx.focus_handle(),
             task_pomo_focus: cx.focus_handle(),
             task_reminders_focus: cx.focus_handle(),
@@ -274,7 +271,6 @@ impl TazkApp {
             habit_name_focus: cx.focus_handle(),
             habit_unit_focus: cx.focus_handle(),
             habit_goal_focus: cx.focus_handle(),
-            habit_reminder_focus: cx.focus_handle(),
             note_title_focus: cx.focus_handle(),
             note_content_focus: cx.focus_handle(),
             note_tags_focus: cx.focus_handle(),
@@ -282,6 +278,12 @@ impl TazkApp {
             user_name_focus: cx.focus_handle(),
             _tick_task: tick_task,
         }
+    }
+
+    pub fn attach_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.root_focus.focus(window, cx);
+        crate::tray::register_window(window, cx);
+        cx.notify();
     }
 
     pub fn reload_data(&mut self) {
@@ -339,6 +341,8 @@ impl TazkApp {
 
     pub fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.overlay = None;
+        self.date_picker = None;
+        self.habit_time_picker_open = false;
         self.context_menu = None;
         self.status_message = None;
         self.root_focus.focus(window, cx);
@@ -365,16 +369,15 @@ impl TazkApp {
 
     pub fn open_new_task(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let default_date = if self.task_filter == TaskFilter::Today {
-            epoch_day_to_date(today_epoch_day())
-                .format("%Y-%m-%d")
-                .to_string()
+            Some(today_epoch_day())
         } else {
-            String::new()
+            None
         };
         self.task_draft = TaskDraft {
-            due_date_text: default_date,
+            due_date_epoch_day: default_date,
             ..Default::default()
         };
+        self.date_picker = None;
         self.open_overlay(Overlay::TaskEditor, window, cx);
     }
 
@@ -386,14 +389,6 @@ impl TazkApp {
                 .filter(|st| st.task_id == task_id)
                 .cloned()
                 .collect();
-            let due_date_text = task
-                .due_date_epoch_day
-                .map(|d| epoch_day_to_date(d).format("%Y-%m-%d").to_string())
-                .unwrap_or_default();
-            let due_time_text = task
-                .due_time_minutes
-                .map(|m| format!("{:02}:{:02}", m / 60, m % 60))
-                .unwrap_or_default();
 
             self.task_draft = TaskDraft {
                 editing_id: Some(task.id),
@@ -402,8 +397,8 @@ impl TazkApp {
                 tags: task.tags,
                 is_alarm: task.is_alarm,
                 priority: task.priority,
-                due_date_text,
-                due_time_text,
+                due_date_epoch_day: task.due_date_epoch_day,
+                due_time_minutes: task.due_time_minutes,
                 duration_text: task
                     .duration_minutes
                     .map(|v| v.to_string())
@@ -417,6 +412,7 @@ impl TazkApp {
                 subtasks,
                 new_subtask_title: String::new(),
             };
+            self.date_picker = None;
             self.open_overlay(Overlay::TaskEditor, window, cx);
         }
     }
@@ -443,11 +439,8 @@ impl TazkApp {
             return;
         }
         let now = Utc::now().timestamp_millis();
-        let due_date_epoch_day =
-            NaiveDate::parse_from_str(self.task_draft.due_date_text.trim(), "%Y-%m-%d")
-                .ok()
-                .map(date_to_epoch_day);
-        let due_time_minutes = parse_time_minutes(&self.task_draft.due_time_text);
+        let due_date_epoch_day = self.task_draft.due_date_epoch_day;
+        let due_time_minutes = self.task_draft.due_time_minutes;
         let duration_minutes = self
             .task_draft
             .duration_text
@@ -675,31 +668,17 @@ impl TazkApp {
         let mut changed = false;
 
         // Check local task reminders once per minute window (deduped in memory)
-        let local_now = Local::now();
-        let now_minutes = (local_now.hour() * 60 + local_now.minute()) as i32;
-        let due_reminders = collect_due_reminders(
+        let now_minutes = current_minutes_of_day(Local::now());
+        for (summary, body) in collect_due_notifications(
             &self.tasks,
-            today_epoch_day(),
-            now_minutes,
-            &mut self.fired_reminders,
-        );
-        for (_id, title, offset) in due_reminders {
-            let _ = notify_rust::Notification::new()
-                .summary(&title)
-                .body(&format!("{offset} min"))
-                .appname("Tazk")
-                .show();
-        }
-        let due_habit_reminders = collect_due_habit_reminders(
             &self.habits,
             today_epoch_day(),
             now_minutes,
             &mut self.fired_reminders,
-        );
-        for (_id, name) in due_habit_reminders {
+        ) {
             let _ = notify_rust::Notification::new()
-                .summary(&name)
-                .body("Tazk")
+                .summary(&summary)
+                .body(&body)
                 .appname("Tazk")
                 .show();
         }
@@ -784,6 +763,7 @@ impl TazkApp {
 
     pub fn open_new_habit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.habit_draft = HabitDraft::default();
+        self.habit_time_picker_open = false;
         self.open_overlay(Overlay::HabitEditor, window, cx);
     }
 
@@ -799,11 +779,12 @@ impl TazkApp {
                 daily_target_count: habit.daily_target_count.max(1),
                 goal_days_text: habit.goal_days.map(|d| d.to_string()).unwrap_or_default(),
                 unit_label: habit.unit_label,
-                reminder_time_text: match (habit.reminder_hour, habit.reminder_minute) {
-                    (Some(h), Some(m)) => format!("{h:02}:{m:02}"),
-                    _ => String::new(),
+                reminder_time_minutes: match (habit.reminder_hour, habit.reminder_minute) {
+                    (Some(h), Some(m)) => Some(h * 60 + m),
+                    _ => None,
                 },
             };
+            self.habit_time_picker_open = false;
             self.open_overlay(Overlay::HabitEditor, window, cx);
         }
     }
@@ -826,7 +807,7 @@ impl TazkApp {
             .ok()
             .filter(|&v| v > 0);
 
-        let rem_mins = parse_time_minutes(&self.habit_draft.reminder_time_text);
+        let rem_mins = self.habit_draft.reminder_time_minutes;
         let habit = Habit {
             id: self.habit_draft.editing_id.unwrap_or(0),
             name,
@@ -1285,6 +1266,17 @@ impl TazkApp {
     pub fn set_language(&mut self, lang: Language, cx: &mut Context<Self>) {
         self.prefs.language = lang;
         let _ = self.prefs.save();
+        crate::tray::update_tray_language(lang, cx);
+        cx.notify();
+    }
+
+    /// Tray quick action: focus the Focus tab and start a 25-minute Pomodoro session.
+    pub fn start_tray_pomodoro(&mut self, cx: &mut Context<Self>) {
+        self.active_tab = Tab::Focus;
+        self.overlay = None;
+        self.context_menu = None;
+        self.view_generation = self.view_generation.wrapping_add(1);
+        crate::tray::start_pomodoro_25(&mut self.focus_engine, Utc::now().timestamp_millis());
         cx.notify();
     }
 
@@ -1377,6 +1369,11 @@ impl TazkApp {
 
         if key == "escape" && self.context_menu.is_some() {
             self.close_context_menu(cx);
+            return;
+        }
+        if key == "escape" && self.date_picker.is_some() {
+            self.date_picker = None;
+            cx.notify();
             return;
         }
         if key == "escape" && self.overlay.is_some() {
@@ -1480,6 +1477,11 @@ impl Render for TazkApp {
             root = root.child(overlay_el);
         }
 
+        if self.date_picker.is_some() {
+            root = root
+                .child(ui::components::date_time_picker::render_date_time_picker_modal(self, cx));
+        }
+
         if let Some(menu) = self.context_menu.clone() {
             root = root.child(ui::context_menu::render_context_menu(
                 self, &menu, window, cx,
@@ -1488,6 +1490,54 @@ impl Render for TazkApp {
 
         root
     }
+}
+
+pub(crate) fn current_minutes_of_day(now: chrono::DateTime<Local>) -> i32 {
+    (now.hour() * 60 + now.minute()) as i32
+}
+
+/// Collects all due task and habit reminders as `(summary, body)` notifications.
+pub(crate) fn collect_due_notifications(
+    tasks: &[Task],
+    habits: &[Habit],
+    today_epoch_day: i64,
+    now_minutes: i32,
+    fired: &mut HashSet<ReminderKey>,
+) -> Vec<(String, String)> {
+    let mut notifications = Vec::new();
+    for (_id, title, offset) in collect_due_reminders(tasks, today_epoch_day, now_minutes, fired) {
+        notifications.push((title, format!("{offset} min")));
+    }
+    for (_id, name) in collect_due_habit_reminders(habits, today_epoch_day, now_minutes, fired) {
+        notifications.push((name, "Tazk".to_string()));
+    }
+    notifications
+}
+
+/// Opens the main Tazk window bound to the existing app entity.
+pub fn open_main_window(cx: &mut gpui::App, app: gpui::Entity<TazkApp>) {
+    let background = cx.theme().window_background();
+    let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(1140.), gpui::px(740.)), cx);
+    cx.open_window(
+        gpui::WindowOptions {
+            app_id: Some("tazk".into()),
+            window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+            window_min_size: Some(gpui::size(gpui::px(820.), gpui::px(560.))),
+            window_background: background,
+            titlebar: Some(gpui::TitlebarOptions {
+                title: Some("Tazk".into()),
+                appears_transparent: true,
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+        move |window, cx| {
+            WindowBlur::update(window, cx);
+            app.update(cx, |app, cx| app.attach_window(window, cx));
+            app
+        },
+    )
+    .detach();
 }
 
 fn parse_numbered_prefix(line: &str) -> Option<(usize, &str)> {
@@ -1518,18 +1568,4 @@ fn strip_block_prefix(line: &str) -> &str {
         return rest;
     }
     line
-}
-
-fn parse_time_minutes(raw: &str) -> Option<i32> {
-    let parts: Vec<&str> = raw.trim().split(':').collect();
-    if parts.len() != 2 {
-        return None;
-    }
-    let h: i32 = parts[0].parse().ok()?;
-    let m: i32 = parts[1].parse().ok()?;
-    if (0..24).contains(&h) && (0..60).contains(&m) {
-        Some(h * 60 + m)
-    } else {
-        None
-    }
 }

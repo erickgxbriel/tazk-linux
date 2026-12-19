@@ -113,6 +113,11 @@ pub struct Strings {
     pub settings_blur_unsupported: &'static str,
     pub settings_opacity: &'static str,
     pub settings_rounding: &'static str,
+    pub settings_tray_section: &'static str,
+    pub settings_close_to_tray: &'static str,
+    pub tray_open: &'static str,
+    pub tray_pomodoro: &'static str,
+    pub tray_quit: &'static str,
     pub round_square: &'static str,
     pub round_subtle: &'static str,
     pub round_rounded: &'static str,
@@ -162,6 +167,14 @@ pub struct Strings {
     pub syncthing_folder_btn: &'static str,
     pub syncthing_sync_btn: &'static str,
     pub smart_list_edit: &'static str,
+    pub picker_date_title: &'static str,
+    pub picker_tomorrow: &'static str,
+    pub picker_next_monday: &'static str,
+    pub picker_none: &'static str,
+    pub picker_clear: &'static str,
+    pub month_names: [&'static str; 12],
+    pub month_short_names: [&'static str; 12],
+    pub weekday_short_names: [&'static str; 7],
 }
 
 pub fn strings(lang: Language) -> Strings {
@@ -277,6 +290,11 @@ pub fn strings(lang: Language) -> Strings {
             settings_blur_unsupported: "Indisponível neste compositor",
             settings_opacity: "Opacidade da janela",
             settings_rounding: "Arredondamento",
+            settings_tray_section: "Bandeja do sistema",
+            settings_close_to_tray: "Fechar para a bandeja ao clicar em X",
+            tray_open: "Abrir",
+            tray_pomodoro: "Pomodoro 25m",
+            tray_quit: "Sair",
             round_square: "Reto",
             round_subtle: "Sutil",
             round_rounded: "Arredondado",
@@ -325,6 +343,29 @@ pub fn strings(lang: Language) -> Strings {
             syncthing_folder_btn: "Pasta",
             syncthing_sync_btn: "Sync",
             smart_list_edit: "Editar lista",
+            picker_date_title: "Data e hora",
+            picker_tomorrow: "Amanhã",
+            picker_next_monday: "Próx. seg.",
+            picker_none: "Nenhum",
+            picker_clear: "Limpar",
+            month_names: [
+                "Janeiro",
+                "Fevereiro",
+                "Março",
+                "Abril",
+                "Maio",
+                "Junho",
+                "Julho",
+                "Agosto",
+                "Setembro",
+                "Outubro",
+                "Novembro",
+                "Dezembro",
+            ],
+            month_short_names: [
+                "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez",
+            ],
+            weekday_short_names: ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"],
         },
         Language::En => Strings {
             tab_tasks: "Tasks",
@@ -437,6 +478,11 @@ pub fn strings(lang: Language) -> Strings {
             settings_blur_unsupported: "Unavailable on this compositor",
             settings_opacity: "Window opacity",
             settings_rounding: "Corner rounding",
+            settings_tray_section: "System tray",
+            settings_close_to_tray: "Close to tray when clicking X",
+            tray_open: "Open",
+            tray_pomodoro: "Pomodoro 25m",
+            tray_quit: "Quit",
             round_square: "Square",
             round_subtle: "Subtle",
             round_rounded: "Rounded",
@@ -485,6 +531,29 @@ pub fn strings(lang: Language) -> Strings {
             syncthing_folder_btn: "Folder",
             syncthing_sync_btn: "Sync",
             smart_list_edit: "Edit list",
+            picker_date_title: "Date & time",
+            picker_tomorrow: "Tomorrow",
+            picker_next_monday: "Next Mon",
+            picker_none: "None",
+            picker_clear: "Clear",
+            month_names: [
+                "January",
+                "February",
+                "March",
+                "April",
+                "May",
+                "June",
+                "July",
+                "August",
+                "September",
+                "October",
+                "November",
+                "December",
+            ],
+            month_short_names: [
+                "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+            ],
+            weekday_short_names: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
         },
         Language::Es => Strings {
             tab_tasks: "Tareas",
@@ -597,6 +666,11 @@ pub fn strings(lang: Language) -> Strings {
             settings_blur_unsupported: "No disponible en este compositor",
             settings_opacity: "Opacidad de ventana",
             settings_rounding: "Redondeo",
+            settings_tray_section: "Bandeja del sistema",
+            settings_close_to_tray: "Cerrar a la bandeja al hacer clic en X",
+            tray_open: "Abrir",
+            tray_pomodoro: "Pomodoro 25m",
+            tray_quit: "Salir",
             round_square: "Recto",
             round_subtle: "Sutil",
             round_rounded: "Redondeado",
@@ -645,6 +719,29 @@ pub fn strings(lang: Language) -> Strings {
             syncthing_folder_btn: "Carpeta",
             syncthing_sync_btn: "Sync",
             smart_list_edit: "Editar lista",
+            picker_date_title: "Fecha y hora",
+            picker_tomorrow: "Mañana",
+            picker_next_monday: "Próx. lun.",
+            picker_none: "Ninguno",
+            picker_clear: "Limpiar",
+            month_names: [
+                "Enero",
+                "Febrero",
+                "Marzo",
+                "Abril",
+                "Mayo",
+                "Junio",
+                "Julio",
+                "Agosto",
+                "Septiembre",
+                "Octubre",
+                "Noviembre",
+                "Diciembre",
+            ],
+            month_short_names: [
+                "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
+            ],
+            weekday_short_names: ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"],
         },
     }
 }
@@ -663,6 +760,11 @@ mod tests {
             assert!(!s.settings_blur_unsupported.is_empty());
             assert!(!s.settings_opacity.is_empty());
             assert!(!s.settings_rounding.is_empty());
+            assert!(!s.settings_tray_section.is_empty());
+            assert!(!s.settings_close_to_tray.is_empty());
+            assert!(!s.tray_open.is_empty());
+            assert!(!s.tray_pomodoro.is_empty());
+            assert!(!s.tray_quit.is_empty());
             assert!(!s.round_square.is_empty());
             assert!(!s.round_subtle.is_empty());
             assert!(!s.round_rounded.is_empty());
