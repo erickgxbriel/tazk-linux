@@ -196,8 +196,10 @@ impl FocusTimerEngine {
     }
 
     pub fn stop_and_save(&mut self, now_millis: i64) -> Option<FocusSession> {
-        let saved = if matches!(self.phase, FocusPhase::FocusRunning | FocusPhase::FocusPaused)
-            && self.elapsed_focus_seconds >= 5
+        let saved = if matches!(
+            self.phase,
+            FocusPhase::FocusRunning | FocusPhase::FocusPaused
+        ) && self.elapsed_focus_seconds >= 5
         {
             Some(FocusSession {
                 id: 0,

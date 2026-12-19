@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{App, Div, FontWeight, Hsla, SharedString, div, px};
+use gpui::{div, px, App, Div, FontWeight, Hsla, SharedString};
 
 use crate::theme::ActiveTheme as _;
 

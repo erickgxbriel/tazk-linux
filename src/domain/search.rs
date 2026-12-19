@@ -95,7 +95,9 @@ pub fn search_all(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{FocusMode, HabitFrequencyType, HabitSection, TaskPriority, TaskRecurrenceRule};
+    use crate::model::{
+        FocusMode, HabitFrequencyType, HabitSection, TaskPriority, TaskRecurrenceRule,
+    };
 
     #[test]
     fn searches_tasks_tags_subtasks_notes_habits_and_excludes_trashed_notes() {

@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{App, Hsla, Pixels, div, px};
+use gpui::{div, px, App, Hsla, Pixels};
 
 use crate::theme::{ActiveTheme as _, WindowBlur};
 
@@ -53,7 +53,11 @@ pub trait Glass: Styled + Sized {
             .text_color(theme.popover_foreground)
             .border_1()
             .border_color(theme.border);
-        if blurring(cx) { el.frost() } else { el }
+        if blurring(cx) {
+            el.frost()
+        } else {
+            el
+        }
     }
 
     /// Pinned bar / sidebar / header surface: wide blur + saturation + tinted glass.

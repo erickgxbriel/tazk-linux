@@ -1,11 +1,11 @@
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px};
+use gpui::{div, px, Context, FontWeight, Window};
 
 use crate::app::TazkApp;
 use crate::domain::recurrence::today_epoch_day;
 use crate::i18n::strings;
 use crate::theme::ActiveTheme as _;
-use crate::ui::components::button::{ButtonVariant, button};
+use crate::ui::components::button::{button, ButtonVariant};
 use crate::ui::components::card::glass_card;
 use crate::ui::components::modal::modal_overlay;
 

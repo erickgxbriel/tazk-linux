@@ -4,7 +4,7 @@ use crate::model::{
 };
 use chrono::Utc;
 use directories::ProjectDirs;
-use rusqlite::{Connection, Result, params};
+use rusqlite::{params, Connection, Result};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -143,44 +143,24 @@ impl Database {
             "TEXT NOT NULL DEFAULT ''",
         )?;
         self.ensure_column("tasks", "estimated_pomodoros", "INTEGER")?;
-        self.ensure_column(
-            "tasks",
-            "completed_pomodoros",
-            "INTEGER NOT NULL DEFAULT 0",
-        )?;
+        self.ensure_column("tasks", "completed_pomodoros", "INTEGER NOT NULL DEFAULT 0")?;
         self.ensure_column("tasks", "sort_order", "INTEGER NOT NULL DEFAULT 0")?;
         self.ensure_column("tasks", "sync_id", "TEXT NOT NULL DEFAULT ''")?;
-        self.ensure_column(
-            "tasks",
-            "updated_at_millis",
-            "INTEGER NOT NULL DEFAULT 0",
-        )?;
+        self.ensure_column("tasks", "updated_at_millis", "INTEGER NOT NULL DEFAULT 0")?;
         self.ensure_column("tasks", "deleted_at_millis", "INTEGER")?;
 
         self.ensure_column("habits", "section", "TEXT NOT NULL DEFAULT 'ANYTIME'")?;
         self.ensure_column("habits", "start_epoch_day", "INTEGER")?;
         self.ensure_column("habits", "goal_days", "INTEGER")?;
-        self.ensure_column(
-            "habits",
-            "daily_target_count",
-            "INTEGER NOT NULL DEFAULT 1",
-        )?;
+        self.ensure_column("habits", "daily_target_count", "INTEGER NOT NULL DEFAULT 1")?;
         self.ensure_column("habits", "unit_label", "TEXT NOT NULL DEFAULT ''")?;
         self.ensure_column("habits", "sync_id", "TEXT NOT NULL DEFAULT ''")?;
-        self.ensure_column(
-            "habits",
-            "updated_at_millis",
-            "INTEGER NOT NULL DEFAULT 0",
-        )?;
+        self.ensure_column("habits", "updated_at_millis", "INTEGER NOT NULL DEFAULT 0")?;
         self.ensure_column("habits", "deleted_at_millis", "INTEGER")?;
 
         self.ensure_column("smart_filters", "deleted_at_millis", "INTEGER")?;
 
-        self.ensure_column(
-            "habit_logs",
-            "progress_count",
-            "INTEGER NOT NULL DEFAULT 1",
-        )?;
+        self.ensure_column("habit_logs", "progress_count", "INTEGER NOT NULL DEFAULT 1")?;
 
         Ok(())
     }
@@ -393,7 +373,12 @@ impl Database {
             tx.execute(
                 "INSERT INTO subtasks (task_id, title, is_completed, position)
                  VALUES (?1, ?2, ?3, ?4)",
-                params![task_id, trimmed, if item.is_completed { 1 } else { 0 }, idx as i32],
+                params![
+                    task_id,
+                    trimmed,
+                    if item.is_completed { 1 } else { 0 },
+                    idx as i32
+                ],
             )?;
         }
         tx.commit()
@@ -453,7 +438,11 @@ impl Database {
                     if note.is_pinned { 1 } else { 0 },
                     if note.is_locked { 1 } else { 0 },
                     note.deleted_at_millis,
-                    if note.updated_at_millis > 0 { note.updated_at_millis } else { now },
+                    if note.updated_at_millis > 0 {
+                        note.updated_at_millis
+                    } else {
+                        now
+                    },
                     sync_id,
                     note.id,
                 ],
@@ -472,8 +461,16 @@ impl Database {
                     if note.is_pinned { 1 } else { 0 },
                     if note.is_locked { 1 } else { 0 },
                     note.deleted_at_millis,
-                    if note.created_at_millis > 0 { note.created_at_millis } else { now },
-                    if note.updated_at_millis > 0 { note.updated_at_millis } else { now },
+                    if note.created_at_millis > 0 {
+                        note.created_at_millis
+                    } else {
+                        now
+                    },
+                    if note.updated_at_millis > 0 {
+                        note.updated_at_millis
+                    } else {
+                        now
+                    },
                     sync_id,
                 ],
             )?;
@@ -564,8 +561,10 @@ impl Database {
 
     #[allow(dead_code)]
     pub fn delete_smart_filter(&self, filter_id: i64) -> Result<()> {
-        self.conn
-            .execute("DELETE FROM smart_filters WHERE id = ?1", params![filter_id])?;
+        self.conn.execute(
+            "DELETE FROM smart_filters WHERE id = ?1",
+            params![filter_id],
+        )?;
         Ok(())
     }
 
@@ -770,7 +769,12 @@ impl Database {
         rows.collect()
     }
 
-    pub fn set_habit_completed(&self, habit_id: i64, epoch_day: i64, completed: bool) -> Result<()> {
+    pub fn set_habit_completed(
+        &self,
+        habit_id: i64,
+        epoch_day: i64,
+        completed: bool,
+    ) -> Result<()> {
         if completed {
             let now = Utc::now().timestamp_millis();
             self.conn.execute(

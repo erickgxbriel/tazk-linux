@@ -1,4 +1,4 @@
-use gpui::{Pixels, px};
+use gpui::{px, Pixels};
 
 /// Layout and spacing tokens.
 #[allow(dead_code)]

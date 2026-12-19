@@ -8,9 +8,9 @@ use std::time::{Duration, Instant};
 
 use gpui::prelude::*;
 use gpui::{
-    Animation, AnimationElement, AnimationExt, App, ElementId, Entity, InteractiveElement,
-    MouseButton, ParentElement, Pixels, SpringConfig, SpringState, Styled, Window, canvas,
-    ease_in_out, ease_out_quint, px,
+    canvas, ease_in_out, ease_out_quint, px, Animation, AnimationElement, AnimationExt, App,
+    ElementId, Entity, InteractiveElement, MouseButton, ParentElement, Pixels, SpringConfig,
+    SpringState, Styled, Window,
 };
 
 /// Standard motion durations for UI transitions.
@@ -171,7 +171,13 @@ fn sized_depth(depth: f32, length: Pixels) -> f32 {
 
 /// Paint-only spring press-and-release animation.
 pub trait Pressing: InteractiveElement + Styled + ParentElement + Sized {
-    fn pressing(self, id: impl Into<ElementId>, depth: f32, window: &mut Window, cx: &mut App) -> Self {
+    fn pressing(
+        self,
+        id: impl Into<ElementId>,
+        depth: f32,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
         let base_id: ElementId = id.into();
         let key = ElementId::NamedChild(Arc::new(base_id), "press".into());
         let held = window.use_keyed_state(key, cx, |window, cx| {

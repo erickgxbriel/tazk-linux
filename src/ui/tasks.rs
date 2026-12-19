@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px};
+use gpui::{div, px, Context, FontWeight, Window};
 
 use crate::app::{Overlay, TaskFilter, TazkApp};
 use crate::domain::recurrence::{epoch_day_to_date, today_epoch_day};
@@ -9,12 +9,12 @@ use crate::icons::icon;
 use crate::model::{SmartFilterDueWindow, TaskPriority, TaskRecurrenceRule};
 use crate::theme::ActiveTheme as _;
 use crate::ui::components::badge::badge;
-use crate::ui::components::button::{ButtonVariant, button, icon_pill};
+use crate::ui::components::button::{button, icon_pill, ButtonVariant};
 use crate::ui::components::card::glass_card;
 use crate::ui::components::modal::modal_overlay;
 use crate::ui::components::text_field::{apply_key_to_buffer, text_field};
 use crate::ui::components::toggle::toggle_row;
-use crate::ui::motion::{PRESS_SCALE_CARD, Pressing as _};
+use crate::ui::motion::{Pressing as _, PRESS_SCALE_CARD};
 
 pub fn render_tasks(
     app: &TazkApp,
@@ -271,7 +271,11 @@ pub fn render_tasks(
                     this.child(icon("icons/check.svg", px(12.), theme.status_success))
                 });
 
-            let mut meta = div().flex().flex_wrap().items_center().gap(theme.metrics.gap_xs);
+            let mut meta = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(theme.metrics.gap_xs);
             if let Some(due) = due_label {
                 let color = if is_overdue {
                     theme.status_error
@@ -307,12 +311,21 @@ pub fn render_tasks(
                 meta = meta.child(badge(plabel, pc, cx));
             }
             if !task.tags.trim().is_empty() {
-                for tag in task.tags.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+                for tag in task
+                    .tags
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                {
                     meta = meta.child(badge(format!("#{tag}"), theme.muted_foreground, cx));
                 }
             }
             if st_total > 0 {
-                meta = meta.child(badge(format!("{st_done}/{st_total}"), theme.status_info, cx));
+                meta = meta.child(badge(
+                    format!("{st_done}/{st_total}"),
+                    theme.status_info,
+                    cx,
+                ));
             }
             if task.recurrence_rule != TaskRecurrenceRule::None {
                 let rlabel = match task.recurrence_rule {
@@ -425,7 +438,12 @@ pub fn render_tasks(
                         );
                     }),
                 )
-                .pressing(("task-card", task_id as usize), PRESS_SCALE_CARD, window, cx)
+                .pressing(
+                    ("task-card", task_id as usize),
+                    PRESS_SCALE_CARD,
+                    window,
+                    cx,
+                )
                 .child(
                     div()
                         .flex()
@@ -516,7 +534,11 @@ pub fn render_tasks(
                                         cx.stop_propagation();
                                         this.start_focus_from_task(task_id, cx);
                                     }))
-                                    .child(icon("icons/clock.svg", px(15.), theme.muted_foreground)),
+                                    .child(icon(
+                                        "icons/clock.svg",
+                                        px(15.),
+                                        theme.muted_foreground,
+                                    )),
                             )
                         })
                         .child(
@@ -630,7 +652,11 @@ pub fn render_task_editor(
         (TaskRecurrenceRule::Weekly, s.rec_weekly),
         (TaskRecurrenceRule::Monthly, s.rec_monthly),
     ];
-    let mut rec_row = div().flex().flex_wrap().items_center().gap(theme.metrics.gap_xs);
+    let mut rec_row = div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(theme.metrics.gap_xs);
     for (rule, label) in recurrence_rules {
         rec_row = rec_row.child(icon_pill(
             ("rec", rule as usize),

@@ -1,11 +1,24 @@
 /// Lightweight Markdown block representation for offline preview & interactive checklists.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MdBlock {
-    Heading { level: u8, text: String },
-    Checklist { line_index: usize, checked: bool, text: String },
-    Bullet { text: String },
-    CodeLine { text: String },
-    Paragraph { text: String },
+    Heading {
+        level: u8,
+        text: String,
+    },
+    Checklist {
+        line_index: usize,
+        checked: bool,
+        text: String,
+    },
+    Bullet {
+        text: String,
+    },
+    CodeLine {
+        text: String,
+    },
+    Paragraph {
+        text: String,
+    },
 }
 
 pub fn parse_markdown_blocks(content: &str) -> Vec<MdBlock> {
@@ -190,11 +203,19 @@ mod tests {
         assert!(matches!(&blocks[0], MdBlock::Heading { level: 1, .. }));
         assert!(matches!(
             &blocks[1],
-            MdBlock::Checklist { line_index: 1, checked: false, .. }
+            MdBlock::Checklist {
+                line_index: 1,
+                checked: false,
+                ..
+            }
         ));
         assert!(matches!(
             &blocks[2],
-            MdBlock::Checklist { line_index: 2, checked: true, .. }
+            MdBlock::Checklist {
+                line_index: 2,
+                checked: true,
+                ..
+            }
         ));
     }
 
@@ -213,12 +234,30 @@ mod tests {
         assert_eq!(
             spans,
             vec![
-                InlineSpan { style: InlineStyle::Plain, text: "Reunião ".to_string() },
-                InlineSpan { style: InlineStyle::Bold, text: "urgente".to_string() },
-                InlineSpan { style: InlineStyle::Plain, text: " às ".to_string() },
-                InlineSpan { style: InlineStyle::Code, text: "10:00".to_string() },
-                InlineSpan { style: InlineStyle::Plain, text: " e ".to_string() },
-                InlineSpan { style: InlineStyle::Highlight, text: "hoje".to_string() },
+                InlineSpan {
+                    style: InlineStyle::Plain,
+                    text: "Reunião ".to_string()
+                },
+                InlineSpan {
+                    style: InlineStyle::Bold,
+                    text: "urgente".to_string()
+                },
+                InlineSpan {
+                    style: InlineStyle::Plain,
+                    text: " às ".to_string()
+                },
+                InlineSpan {
+                    style: InlineStyle::Code,
+                    text: "10:00".to_string()
+                },
+                InlineSpan {
+                    style: InlineStyle::Plain,
+                    text: " e ".to_string()
+                },
+                InlineSpan {
+                    style: InlineStyle::Highlight,
+                    text: "hoje".to_string()
+                },
             ]
         );
     }

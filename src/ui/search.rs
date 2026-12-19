@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px};
+use gpui::{div, px, Context, FontWeight, Window};
 
 use crate::app::TazkApp;
 use crate::domain::search::search_all;

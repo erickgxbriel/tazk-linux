@@ -1,8 +1,8 @@
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, Div, ElementId, FontWeight, SharedString, Stateful, div, px};
+use gpui::{div, px, App, ClickEvent, Div, ElementId, FontWeight, SharedString, Stateful};
 
 use crate::theme::ActiveTheme as _;
-use crate::ui::glass::{Glass as _, blurring};
+use crate::ui::glass::{blurring, Glass as _};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonVariant {
@@ -50,7 +50,9 @@ pub fn button(
             theme.danger.opacity(0.85),
         ),
         ButtonVariant::Glass => (
-            theme.popover.opacity(if blurring(cx) { 0.28 } else { 0.85 }),
+            theme
+                .popover
+                .opacity(if blurring(cx) { 0.28 } else { 0.85 }),
             theme.foreground,
             theme.border,
             theme.secondary_hover,

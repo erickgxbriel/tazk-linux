@@ -1,17 +1,17 @@
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px};
+use gpui::{div, px, Context, FontWeight, Window};
 
 use crate::app::TazkApp;
-use crate::domain::markdown::{MdBlock, parse_markdown_blocks};
+use crate::domain::markdown::{parse_markdown_blocks, MdBlock};
 use crate::i18n::strings;
 use crate::icons::icon;
 use crate::theme::ActiveTheme as _;
 use crate::ui::components::badge::badge;
-use crate::ui::components::button::{ButtonVariant, button, icon_pill};
+use crate::ui::components::button::{button, icon_pill, ButtonVariant};
 use crate::ui::components::card::glass_card;
 use crate::ui::components::text_field::apply_key_to_buffer;
 use crate::ui::glass::Glass as _;
-use crate::ui::motion::{PRESS_SCALE, PRESS_SCALE_CARD, Pressing as _};
+use crate::ui::motion::{Pressing as _, PRESS_SCALE, PRESS_SCALE_CARD};
 
 pub fn render_notes(
     app: &TazkApp,
@@ -108,18 +108,25 @@ pub fn render_notes(
             .gap(theme.metrics.gap_lg)
             .child(header)
             .child(
-                glass_card(cx).items_center().py(px(48.)).gap(px(8.)).child(
-                    icon("icons/file-text.svg", px(28.), theme.muted_foreground.opacity(0.6)),
-                ).child(
-                    div()
-                        .text_size(theme.metrics.text_lg)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(if app.notes_show_trash {
-                            s.notes_trash_empty
-                        } else {
-                            s.notes_empty
-                        }),
-                ),
+                glass_card(cx)
+                    .items_center()
+                    .py(px(48.))
+                    .gap(px(8.))
+                    .child(icon(
+                        "icons/file-text.svg",
+                        px(28.),
+                        theme.muted_foreground.opacity(0.6),
+                    ))
+                    .child(
+                        div()
+                            .text_size(theme.metrics.text_lg)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(if app.notes_show_trash {
+                                s.notes_trash_empty
+                            } else {
+                                s.notes_empty
+                            }),
+                    ),
             );
     }
 
@@ -282,10 +289,7 @@ pub fn render_notes(
                         .text_size(px(14.))
                         .text_color(theme.muted_foreground.opacity(0.55))
                         .cursor_pointer()
-                        .hover(move |st| {
-                            st.bg(theme.secondary_hover)
-                                .text_color(theme.foreground)
-                        })
+                        .hover(move |st| st.bg(theme.secondary_hover).text_color(theme.foreground))
                         .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
                             cx.stop_propagation();
                             this.open_context_menu(
@@ -367,7 +371,12 @@ pub fn render_notes(
             .child(preview)
             .when(!note.tags.trim().is_empty(), |this| {
                 let mut tags_row = div().flex().flex_wrap().gap(px(4.)).pt(px(4.));
-                for tag in note.tags.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+                for tag in note
+                    .tags
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                {
                     tags_row = tags_row.child(badge(format!("#{tag}"), theme.muted_foreground, cx));
                 }
                 this.child(tags_row)
@@ -415,25 +424,30 @@ pub fn render_note_editor(
     let is_chk = active_line_text.starts_with("- [ ] ")
         || active_line_text.starts_with("- [x] ")
         || active_line_text.starts_with("- [X] ");
-    let is_bul = !is_chk
-        && (active_line_text.starts_with("- ") || active_line_text.starts_with("* "));
+    let is_bul =
+        !is_chk && (active_line_text.starts_with("- ") || active_line_text.starts_with("* "));
     let is_num = parse_numbered_line(active_line_text).is_some();
     let is_quo = active_line_text.starts_with("> ");
     let is_plain = !is_h1 && !is_h2 && !is_h3 && !is_chk && !is_bul && !is_num && !is_quo;
-    let is_bold_fmt =
-        active_line_text.starts_with("**") && active_line_text.ends_with("**") && active_line_text.len() > 4;
+    let is_bold_fmt = active_line_text.starts_with("**")
+        && active_line_text.ends_with("**")
+        && active_line_text.len() > 4;
     let is_italic_fmt = !is_bold_fmt
         && active_line_text.starts_with('*')
         && active_line_text.ends_with('*')
         && active_line_text.len() > 2;
-    let is_underline_fmt =
-        active_line_text.starts_with("<u>") && active_line_text.ends_with("</u>") && active_line_text.len() > 7;
-    let is_strike_fmt =
-        active_line_text.starts_with("~~") && active_line_text.ends_with("~~") && active_line_text.len() > 4;
-    let is_hl_fmt =
-        active_line_text.starts_with("==") && active_line_text.ends_with("==") && active_line_text.len() > 4;
-    let is_code_fmt =
-        active_line_text.starts_with('`') && active_line_text.ends_with('`') && active_line_text.len() > 2;
+    let is_underline_fmt = active_line_text.starts_with("<u>")
+        && active_line_text.ends_with("</u>")
+        && active_line_text.len() > 7;
+    let is_strike_fmt = active_line_text.starts_with("~~")
+        && active_line_text.ends_with("~~")
+        && active_line_text.len() > 4;
+    let is_hl_fmt = active_line_text.starts_with("==")
+        && active_line_text.ends_with("==")
+        && active_line_text.len() > 4;
+    let is_code_fmt = active_line_text.starts_with('`')
+        && active_line_text.ends_with('`')
+        && active_line_text.len() > 2;
     let is_code_block_active = active_line_text.starts_with("```");
 
     let active_bg = gpui::rgba(0xffffff20);
@@ -686,13 +700,22 @@ pub fn render_note_editor(
                         this.note_draft.content.push('\n');
                     }
                     this.note_draft.content.push_str("---\n");
-                    this.note_active_line = this.note_draft.content.split('\n').count().saturating_sub(1);
+                    this.note_active_line = this
+                        .note_draft
+                        .content
+                        .split('\n')
+                        .count()
+                        .saturating_sub(1);
                     this.note_scroll_handle.scroll_to_bottom();
                     this.note_content_focus.focus(window, cx);
                     cx.notify();
                 }))
                 .pressing("dock-div", PRESS_SCALE, window, cx)
-                .child(icon("icons/minus.svg", px(15.), theme.foreground.opacity(0.74))),
+                .child(icon(
+                    "icons/minus.svg",
+                    px(15.),
+                    theme.foreground.opacity(0.74),
+                )),
         )
         .child(
             div()
@@ -1465,23 +1488,33 @@ pub fn render_note_editor(
                     .child(cursor)
                     .into_any_element()
             } else {
-                let is_bold_line = trimmed.starts_with("**") && trimmed.ends_with("**") && trimmed.len() > 4;
+                let is_bold_line =
+                    trimmed.starts_with("**") && trimmed.ends_with("**") && trimmed.len() > 4;
                 let is_italic_line = !is_bold_line
                     && trimmed.starts_with('*')
                     && trimmed.ends_with('*')
                     && trimmed.len() > 2;
-                let is_underline_line = trimmed.starts_with("<u>") && trimmed.ends_with("</u>") && trimmed.len() > 7;
-                let is_strike_line = trimmed.starts_with("~~") && trimmed.ends_with("~~") && trimmed.len() > 4;
-                let is_highlight_line = trimmed.starts_with("==") && trimmed.ends_with("==") && trimmed.len() > 4;
-                let is_inline_code_line = trimmed.starts_with('`') && trimmed.ends_with('`') && trimmed.len() > 2;
+                let is_underline_line =
+                    trimmed.starts_with("<u>") && trimmed.ends_with("</u>") && trimmed.len() > 7;
+                let is_strike_line =
+                    trimmed.starts_with("~~") && trimmed.ends_with("~~") && trimmed.len() > 4;
+                let is_highlight_line =
+                    trimmed.starts_with("==") && trimmed.ends_with("==") && trimmed.len() > 4;
+                let is_inline_code_line =
+                    trimmed.starts_with('`') && trimmed.ends_with('`') && trimmed.len() > 2;
                 div()
                     .id(("ed-line", i))
                     .cursor_text()
-                    .text_size(if is_inline_code_line { px(13.5) } else { px(15.) })
-                    .line_height(px(23.))
-                    .when(is_active && !is_highlight_line && !is_inline_code_line, |this| {
-                        this.bg(gpui::rgba(0xffffff06)).rounded(px(4.))
+                    .text_size(if is_inline_code_line {
+                        px(13.5)
+                    } else {
+                        px(15.)
                     })
+                    .line_height(px(23.))
+                    .when(
+                        is_active && !is_highlight_line && !is_inline_code_line,
+                        |this| this.bg(gpui::rgba(0xffffff06)).rounded(px(4.)),
+                    )
                     .when(is_bold_line, |this| this.font_weight(FontWeight::BOLD))
                     .when(is_italic_line, |this| this.italic())
                     .when(is_underline_line, |this| this.underline())
@@ -1547,286 +1580,304 @@ pub fn render_note_editor(
                         .flex()
                         .flex_col()
                         .gap(px(12.))
-                // Borderless title
-                .child(
-                    div()
-                        .id("note-title-canvas")
-                        .track_focus(&app.note_title_focus)
-                        .cursor_text()
-                        .text_size(px(28.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(if draft.title.is_empty() && !title_focused {
-                            theme.muted_foreground.opacity(0.45)
-                        } else {
-                            theme.foreground
-                        })
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.note_select_all_target = None;
-                            title_focus.focus(window, cx);
-                            cx.notify();
-                        }))
-                        .when(app.note_select_all_target == Some("title"), |this| {
-                            this.bg(gpui::rgba(0x38bdf82e)).rounded(px(6.))
-                        })
-                        .on_key_down(cx.listener(|this, ev: &gpui::KeyDownEvent, window, cx| {
-                            let key = ev.keystroke.key.as_str();
-                            let mods = ev.keystroke.modifiers;
-                            if key == "escape" {
-                                return;
-                            }
-                            if mods.control {
-                                match key {
-                                    "a" | "A" => {
-                                        cx.stop_propagation();
-                                        this.note_select_all_target = Some("title");
-                                        cx.notify();
-                                        return;
-                                    }
-                                    "c" | "C" => {
-                                        cx.stop_propagation();
-                                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                            this.note_draft.title.clone(),
-                                        ));
-                                        return;
-                                    }
-                                    "x" | "X" => {
-                                        cx.stop_propagation();
-                                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                            this.note_draft.title.clone(),
-                                        ));
-                                        this.note_draft.title.clear();
-                                        this.note_select_all_target = None;
-                                        cx.notify();
-                                        return;
-                                    }
-                                    "s" | "S" => {
-                                        cx.stop_propagation();
-                                        this.save_note_draft(window, cx);
-                                        return;
-                                    }
-                                    _ => {}
-                                }
-                            }
-                            if key == "enter" {
-                                cx.stop_propagation();
-                                this.note_select_all_target = None;
-                                this.note_content_focus.focus(window, cx);
-                                cx.notify();
-                                return;
-                            }
-                            if this.note_select_all_target == Some("title")
-                                && !mods.control
-                                && !mods.alt
-                            {
-                                this.note_draft.title.clear();
-                                this.note_select_all_target = None;
-                                if key == "backspace" || key == "delete" {
+                        // Borderless title
+                        .child(
+                            div()
+                                .id("note-title-canvas")
+                                .track_focus(&app.note_title_focus)
+                                .cursor_text()
+                                .text_size(px(28.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(if draft.title.is_empty() && !title_focused {
+                                    theme.muted_foreground.opacity(0.45)
+                                } else {
+                                    theme.foreground
+                                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
+                                    this.note_select_all_target = None;
+                                    title_focus.focus(window, cx);
                                     cx.notify();
-                                    return;
-                                }
-                            }
-                            if apply_key_to_buffer(&mut this.note_draft.title, ev, cx) {
-                                cx.stop_propagation();
-                                cx.notify();
-                            }
-                        }))
-                        .child(title_text),
-                )
-                // Subtle inline tags
-                .child(
-                    div()
-                        .id("note-tags-canvas")
-                        .track_focus(&app.note_tags_focus)
-                        .cursor_text()
-                        .text_size(px(12.5))
-                        .text_color(if draft.tags.is_empty() && !tags_focused {
-                            theme.muted_foreground.opacity(0.5)
-                        } else {
-                            theme.status_info
-                        })
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.note_select_all_target = None;
-                            tags_focus.focus(window, cx);
-                            cx.notify();
-                        }))
-                        .when(app.note_select_all_target == Some("tags"), |this| {
-                            this.bg(gpui::rgba(0x38bdf82e)).rounded(px(6.))
-                        })
-                        .on_key_down(cx.listener(|this, ev: &gpui::KeyDownEvent, window, cx| {
-                            let key = ev.keystroke.key.as_str();
-                            let mods = ev.keystroke.modifiers;
-                            if key == "escape" {
-                                return;
-                            }
-                            if mods.control {
-                                match key {
-                                    "a" | "A" => {
-                                        cx.stop_propagation();
-                                        this.note_select_all_target = Some("tags");
-                                        cx.notify();
-                                        return;
-                                    }
-                                    "c" | "C" => {
-                                        cx.stop_propagation();
-                                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                            this.note_draft.tags.clone(),
-                                        ));
-                                        return;
-                                    }
-                                    "x" | "X" => {
-                                        cx.stop_propagation();
-                                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                            this.note_draft.tags.clone(),
-                                        ));
-                                        this.note_draft.tags.clear();
-                                        this.note_select_all_target = None;
-                                        cx.notify();
-                                        return;
-                                    }
-                                    "s" | "S" => {
-                                        cx.stop_propagation();
-                                        this.save_note_draft(window, cx);
-                                        return;
-                                    }
-                                    _ => {}
-                                }
-                            }
-                            if key == "enter" {
-                                cx.stop_propagation();
-                                this.note_select_all_target = None;
-                                this.note_content_focus.focus(window, cx);
-                                cx.notify();
-                                return;
-                            }
-                            if this.note_select_all_target == Some("tags")
-                                && !mods.control
-                                && !mods.alt
-                            {
-                                this.note_draft.tags.clear();
-                                this.note_select_all_target = None;
-                                if key == "backspace" || key == "delete" {
+                                }))
+                                .when(app.note_select_all_target == Some("title"), |this| {
+                                    this.bg(gpui::rgba(0x38bdf82e)).rounded(px(6.))
+                                })
+                                .on_key_down(cx.listener(
+                                    |this, ev: &gpui::KeyDownEvent, window, cx| {
+                                        let key = ev.keystroke.key.as_str();
+                                        let mods = ev.keystroke.modifiers;
+                                        if key == "escape" {
+                                            return;
+                                        }
+                                        if mods.control {
+                                            match key {
+                                                "a" | "A" => {
+                                                    cx.stop_propagation();
+                                                    this.note_select_all_target = Some("title");
+                                                    cx.notify();
+                                                    return;
+                                                }
+                                                "c" | "C" => {
+                                                    cx.stop_propagation();
+                                                    cx.write_to_clipboard(
+                                                        gpui::ClipboardItem::new_string(
+                                                            this.note_draft.title.clone(),
+                                                        ),
+                                                    );
+                                                    return;
+                                                }
+                                                "x" | "X" => {
+                                                    cx.stop_propagation();
+                                                    cx.write_to_clipboard(
+                                                        gpui::ClipboardItem::new_string(
+                                                            this.note_draft.title.clone(),
+                                                        ),
+                                                    );
+                                                    this.note_draft.title.clear();
+                                                    this.note_select_all_target = None;
+                                                    cx.notify();
+                                                    return;
+                                                }
+                                                "s" | "S" => {
+                                                    cx.stop_propagation();
+                                                    this.save_note_draft(window, cx);
+                                                    return;
+                                                }
+                                                _ => {}
+                                            }
+                                        }
+                                        if key == "enter" {
+                                            cx.stop_propagation();
+                                            this.note_select_all_target = None;
+                                            this.note_content_focus.focus(window, cx);
+                                            cx.notify();
+                                            return;
+                                        }
+                                        if this.note_select_all_target == Some("title")
+                                            && !mods.control
+                                            && !mods.alt
+                                        {
+                                            this.note_draft.title.clear();
+                                            this.note_select_all_target = None;
+                                            if key == "backspace" || key == "delete" {
+                                                cx.stop_propagation();
+                                                cx.notify();
+                                                return;
+                                            }
+                                        }
+                                        if apply_key_to_buffer(&mut this.note_draft.title, ev, cx) {
+                                            cx.stop_propagation();
+                                            cx.notify();
+                                        }
+                                    },
+                                ))
+                                .child(title_text),
+                        )
+                        // Subtle inline tags
+                        .child(
+                            div()
+                                .id("note-tags-canvas")
+                                .track_focus(&app.note_tags_focus)
+                                .cursor_text()
+                                .text_size(px(12.5))
+                                .text_color(if draft.tags.is_empty() && !tags_focused {
+                                    theme.muted_foreground.opacity(0.5)
+                                } else {
+                                    theme.status_info
+                                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
+                                    this.note_select_all_target = None;
+                                    tags_focus.focus(window, cx);
                                     cx.notify();
-                                    return;
-                                }
-                            }
-                            if apply_key_to_buffer(&mut this.note_draft.tags, ev, cx) {
-                                cx.stop_propagation();
-                                cx.notify();
-                            }
-                        }))
-                        .child(tags_text),
-                )
-                .child(div().h(px(1.)).my(px(4.)).bg(gpui::rgba(0xffffff10)))
-                // Single unified formatted writing canvas (Android-style live blocks)
-                .child(
-                    div()
-                        .id("note-body-canvas")
-                        .track_focus(&app.note_content_focus)
-                        .w_full()
-                        .min_h(px(340.))
-                        .cursor_text()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.note_select_all_target = None;
-                            content_focus.focus(window, cx);
-                            cx.notify();
-                        }))
-                        .when(app.note_select_all_target == Some("body"), |this| {
-                            this.bg(gpui::rgba(0x38bdf822)).rounded(px(8.))
-                        })
-                        .on_key_down(cx.listener(|this, ev: &gpui::KeyDownEvent, window, cx| {
-                            let key = ev.keystroke.key.as_str();
-                            let mods = ev.keystroke.modifiers;
-                            if key == "escape" {
-                                return;
-                            }
-                            if mods.control {
-                                match key {
-                                    "a" | "A" => {
-                                        cx.stop_propagation();
-                                        this.note_select_all_target = Some("body");
-                                        cx.notify();
-                                        return;
-                                    }
-                                    "c" | "C" => {
-                                        cx.stop_propagation();
-                                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                            this.note_draft.content.clone(),
-                                        ));
-                                        return;
-                                    }
-                                    "x" | "X" => {
-                                        cx.stop_propagation();
-                                        this.push_note_undo();
-                                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                            this.note_draft.content.clone(),
-                                        ));
-                                        this.note_draft.content.clear();
-                                        this.note_active_line = 0;
-                                        this.note_select_all_target = None;
-                                        cx.notify();
-                                        return;
-                                    }
-                                    "s" | "S" => {
-                                        cx.stop_propagation();
-                                        this.save_note_draft(window, cx);
-                                        return;
-                                    }
-                                    "z" | "Z" => {
-                                        cx.stop_propagation();
-                                        this.note_select_all_target = None;
-                                        this.note_undo(cx);
-                                        return;
-                                    }
-                                    "y" | "Y" => {
-                                        cx.stop_propagation();
-                                        this.note_select_all_target = None;
-                                        this.note_redo(cx);
-                                        return;
-                                    }
-                                    _ => {}
-                                }
-                            }
-                            if this.note_select_all_target == Some("body")
-                                && !mods.control
-                                && !mods.alt
-                            {
-                                this.push_note_undo();
-                                this.note_draft.content.clear();
-                                this.note_active_line = 0;
-                                this.note_select_all_target = None;
-                                if key == "backspace" || key == "delete" {
+                                }))
+                                .when(app.note_select_all_target == Some("tags"), |this| {
+                                    this.bg(gpui::rgba(0x38bdf82e)).rounded(px(6.))
+                                })
+                                .on_key_down(cx.listener(
+                                    |this, ev: &gpui::KeyDownEvent, window, cx| {
+                                        let key = ev.keystroke.key.as_str();
+                                        let mods = ev.keystroke.modifiers;
+                                        if key == "escape" {
+                                            return;
+                                        }
+                                        if mods.control {
+                                            match key {
+                                                "a" | "A" => {
+                                                    cx.stop_propagation();
+                                                    this.note_select_all_target = Some("tags");
+                                                    cx.notify();
+                                                    return;
+                                                }
+                                                "c" | "C" => {
+                                                    cx.stop_propagation();
+                                                    cx.write_to_clipboard(
+                                                        gpui::ClipboardItem::new_string(
+                                                            this.note_draft.tags.clone(),
+                                                        ),
+                                                    );
+                                                    return;
+                                                }
+                                                "x" | "X" => {
+                                                    cx.stop_propagation();
+                                                    cx.write_to_clipboard(
+                                                        gpui::ClipboardItem::new_string(
+                                                            this.note_draft.tags.clone(),
+                                                        ),
+                                                    );
+                                                    this.note_draft.tags.clear();
+                                                    this.note_select_all_target = None;
+                                                    cx.notify();
+                                                    return;
+                                                }
+                                                "s" | "S" => {
+                                                    cx.stop_propagation();
+                                                    this.save_note_draft(window, cx);
+                                                    return;
+                                                }
+                                                _ => {}
+                                            }
+                                        }
+                                        if key == "enter" {
+                                            cx.stop_propagation();
+                                            this.note_select_all_target = None;
+                                            this.note_content_focus.focus(window, cx);
+                                            cx.notify();
+                                            return;
+                                        }
+                                        if this.note_select_all_target == Some("tags")
+                                            && !mods.control
+                                            && !mods.alt
+                                        {
+                                            this.note_draft.tags.clear();
+                                            this.note_select_all_target = None;
+                                            if key == "backspace" || key == "delete" {
+                                                cx.stop_propagation();
+                                                cx.notify();
+                                                return;
+                                            }
+                                        }
+                                        if apply_key_to_buffer(&mut this.note_draft.tags, ev, cx) {
+                                            cx.stop_propagation();
+                                            cx.notify();
+                                        }
+                                    },
+                                ))
+                                .child(tags_text),
+                        )
+                        .child(div().h(px(1.)).my(px(4.)).bg(gpui::rgba(0xffffff10)))
+                        // Single unified formatted writing canvas (Android-style live blocks)
+                        .child(
+                            div()
+                                .id("note-body-canvas")
+                                .track_focus(&app.note_content_focus)
+                                .w_full()
+                                .min_h(px(340.))
+                                .cursor_text()
+                                .on_click(cx.listener(move |this, _, window, cx| {
                                     cx.stop_propagation();
+                                    this.note_select_all_target = None;
+                                    content_focus.focus(window, cx);
                                     cx.notify();
-                                    return;
-                                }
-                            }
-                            if key == "up" {
-                                cx.stop_propagation();
-                                this.note_move_active_line(-1, cx);
-                                return;
-                            }
-                            if key == "down" {
-                                cx.stop_propagation();
-                                this.note_move_active_line(1, cx);
-                                return;
-                            }
-                            if key == "enter" {
-                                cx.stop_propagation();
-                                this.note_smart_enter(cx);
-                                return;
-                            }
-                            if this.note_edit_active_line(ev, cx) {
-                                cx.stop_propagation();
-                                cx.notify();
-                            }
-                        }))
-                        .child(formatted_body),
-                ),
+                                }))
+                                .when(app.note_select_all_target == Some("body"), |this| {
+                                    this.bg(gpui::rgba(0x38bdf822)).rounded(px(8.))
+                                })
+                                .on_key_down(cx.listener(
+                                    |this, ev: &gpui::KeyDownEvent, window, cx| {
+                                        let key = ev.keystroke.key.as_str();
+                                        let mods = ev.keystroke.modifiers;
+                                        if key == "escape" {
+                                            return;
+                                        }
+                                        if mods.control {
+                                            match key {
+                                                "a" | "A" => {
+                                                    cx.stop_propagation();
+                                                    this.note_select_all_target = Some("body");
+                                                    cx.notify();
+                                                    return;
+                                                }
+                                                "c" | "C" => {
+                                                    cx.stop_propagation();
+                                                    cx.write_to_clipboard(
+                                                        gpui::ClipboardItem::new_string(
+                                                            this.note_draft.content.clone(),
+                                                        ),
+                                                    );
+                                                    return;
+                                                }
+                                                "x" | "X" => {
+                                                    cx.stop_propagation();
+                                                    this.push_note_undo();
+                                                    cx.write_to_clipboard(
+                                                        gpui::ClipboardItem::new_string(
+                                                            this.note_draft.content.clone(),
+                                                        ),
+                                                    );
+                                                    this.note_draft.content.clear();
+                                                    this.note_active_line = 0;
+                                                    this.note_select_all_target = None;
+                                                    cx.notify();
+                                                    return;
+                                                }
+                                                "s" | "S" => {
+                                                    cx.stop_propagation();
+                                                    this.save_note_draft(window, cx);
+                                                    return;
+                                                }
+                                                "z" | "Z" => {
+                                                    cx.stop_propagation();
+                                                    this.note_select_all_target = None;
+                                                    this.note_undo(cx);
+                                                    return;
+                                                }
+                                                "y" | "Y" => {
+                                                    cx.stop_propagation();
+                                                    this.note_select_all_target = None;
+                                                    this.note_redo(cx);
+                                                    return;
+                                                }
+                                                _ => {}
+                                            }
+                                        }
+                                        if this.note_select_all_target == Some("body")
+                                            && !mods.control
+                                            && !mods.alt
+                                        {
+                                            this.push_note_undo();
+                                            this.note_draft.content.clear();
+                                            this.note_active_line = 0;
+                                            this.note_select_all_target = None;
+                                            if key == "backspace" || key == "delete" {
+                                                cx.stop_propagation();
+                                                cx.notify();
+                                                return;
+                                            }
+                                        }
+                                        if key == "up" {
+                                            cx.stop_propagation();
+                                            this.note_move_active_line(-1, cx);
+                                            return;
+                                        }
+                                        if key == "down" {
+                                            cx.stop_propagation();
+                                            this.note_move_active_line(1, cx);
+                                            return;
+                                        }
+                                        if key == "enter" {
+                                            cx.stop_propagation();
+                                            this.note_smart_enter(cx);
+                                            return;
+                                        }
+                                        if this.note_edit_active_line(ev, cx) {
+                                            cx.stop_propagation();
+                                            cx.notify();
+                                        }
+                                    },
+                                ))
+                                .child(formatted_body),
+                        ),
                 ),
         );
 
@@ -1884,7 +1935,7 @@ fn render_inline_spans_row(
     base_color: gpui::Hsla,
     theme: &crate::theme::Theme,
 ) -> gpui::AnyElement {
-    use crate::domain::markdown::{InlineStyle, parse_inline_spans};
+    use crate::domain::markdown::{parse_inline_spans, InlineStyle};
 
     let spans = parse_inline_spans(text);
     if spans.is_empty() {

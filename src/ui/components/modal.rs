@@ -1,8 +1,8 @@
 use gpui::prelude::*;
-use gpui::{AnyElement, App, ClickEvent, Pixels, div, px};
+use gpui::{div, px, AnyElement, App, ClickEvent, Pixels};
 
 use crate::theme::ActiveTheme as _;
-use crate::ui::glass::{Glass as _, blurring, popover_fill};
+use crate::ui::glass::{blurring, popover_fill, Glass as _};
 use crate::ui::motion::{Fading as _, Rising as _};
 
 /// Full-window blurred modal overlay backdrop hosting a frosted popover card.

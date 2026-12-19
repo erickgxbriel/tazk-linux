@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use chrono::{Local, NaiveDate, Timelike, Utc};
 use gpui::prelude::*;
-use gpui::{Context, FocusHandle, KeyDownEvent, Task as GpuiTask, Window, div, px};
+use gpui::{div, px, Context, FocusHandle, KeyDownEvent, Task as GpuiTask, Window};
 
 use crate::data::backup;
 use crate::data::db::Database;
@@ -13,7 +13,7 @@ use crate::domain::markdown::toggle_checklist_line;
 use crate::domain::recurrence::{
     date_to_epoch_day, epoch_day_to_date, next_due_epoch_day, today_epoch_day,
 };
-use crate::domain::reminders::{ReminderKey, collect_due_habit_reminders, collect_due_reminders};
+use crate::domain::reminders::{collect_due_habit_reminders, collect_due_reminders, ReminderKey};
 use crate::i18n::strings;
 use crate::model::{
     FocusMode, FocusSession, Habit, HabitFrequencyType, HabitLog, HabitSection, Note, SmartFilter,
@@ -216,17 +216,13 @@ impl TazkApp {
         let root_focus = cx.focus_handle();
         root_focus.focus(window, cx);
 
-        let tick_task = cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(Duration::from_secs(1))
-                    .await;
-                let keep_going = this.update(cx, |app, cx| {
-                    app.on_tick(cx);
-                });
-                if keep_going.is_err() {
-                    break;
-                }
+        let tick_task = cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let keep_going = this.update(cx, |app, cx| {
+                app.on_tick(cx);
+            });
+            if keep_going.is_err() {
+                break;
             }
         });
 
@@ -408,7 +404,10 @@ impl TazkApp {
                 priority: task.priority,
                 due_date_text,
                 due_time_text,
-                duration_text: task.duration_minutes.map(|v| v.to_string()).unwrap_or_default(),
+                duration_text: task
+                    .duration_minutes
+                    .map(|v| v.to_string())
+                    .unwrap_or_default(),
                 estimated_pomodoros_text: task
                     .estimated_pomodoros
                     .map(|v| v.to_string())
@@ -444,12 +443,10 @@ impl TazkApp {
             return;
         }
         let now = Utc::now().timestamp_millis();
-        let due_date_epoch_day = NaiveDate::parse_from_str(
-            self.task_draft.due_date_text.trim(),
-            "%Y-%m-%d",
-        )
-        .ok()
-        .map(date_to_epoch_day);
+        let due_date_epoch_day =
+            NaiveDate::parse_from_str(self.task_draft.due_date_text.trim(), "%Y-%m-%d")
+                .ok()
+                .map(date_to_epoch_day);
         let due_time_minutes = parse_time_minutes(&self.task_draft.due_time_text);
         let duration_minutes = self
             .task_draft
@@ -595,7 +592,12 @@ impl TazkApp {
         }
     }
 
-    pub fn convert_task_to_note(&mut self, task_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn convert_task_to_note(
+        &mut self,
+        task_id: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(task) = self.tasks.iter().find(|t| t.id == task_id).cloned() {
             let now = Utc::now().timestamp_millis();
             let note = Note {
@@ -870,7 +872,13 @@ impl TazkApp {
         cx.notify();
     }
 
-    pub fn step_habit_progress(&mut self, habit_id: i64, epoch_day: i64, delta: i32, cx: &mut Context<Self>) {
+    pub fn step_habit_progress(
+        &mut self,
+        habit_id: i64,
+        epoch_day: i64,
+        delta: i32,
+        cx: &mut Context<Self>,
+    ) {
         let current = self
             .habit_logs
             .iter()
@@ -929,13 +937,15 @@ impl TazkApp {
         if self.note_active_line == count - 1 {
             self.note_scroll_handle.scroll_to_bottom();
         } else if self.note_active_line == 0 {
-            self.note_scroll_handle.set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
+            self.note_scroll_handle
+                .set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
         }
         cx.notify();
     }
 
     pub fn push_note_undo(&mut self) {
-        if self.note_undo_stack.last().map(String::as_str) != Some(self.note_draft.content.as_str()) {
+        if self.note_undo_stack.last().map(String::as_str) != Some(self.note_draft.content.as_str())
+        {
             self.note_undo_stack.push(self.note_draft.content.clone());
             if self.note_undo_stack.len() > 64 {
                 self.note_undo_stack.remove(0);
@@ -948,7 +958,12 @@ impl TazkApp {
         if let Some(prev) = self.note_undo_stack.pop() {
             self.note_redo_stack.push(self.note_draft.content.clone());
             self.note_draft.content = prev;
-            let max_idx = self.note_draft.content.split('\n').count().saturating_sub(1);
+            let max_idx = self
+                .note_draft
+                .content
+                .split('\n')
+                .count()
+                .saturating_sub(1);
             self.note_active_line = self.note_active_line.min(max_idx);
             cx.notify();
         }
@@ -958,7 +973,12 @@ impl TazkApp {
         if let Some(next) = self.note_redo_stack.pop() {
             self.note_undo_stack.push(self.note_draft.content.clone());
             self.note_draft.content = next;
-            let max_idx = self.note_draft.content.split('\n').count().saturating_sub(1);
+            let max_idx = self
+                .note_draft
+                .content
+                .split('\n')
+                .count()
+                .saturating_sub(1);
             self.note_active_line = self.note_active_line.min(max_idx);
             cx.notify();
         }
@@ -1006,11 +1026,7 @@ impl TazkApp {
 
     /// Handles Backspace/typing on `note_active_line`. When pressing Backspace on an empty line > 0,
     /// removes that line and moves focus up cleanly to the previous line.
-    pub fn note_edit_active_line(
-        &mut self,
-        ev: &KeyDownEvent,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    pub fn note_edit_active_line(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
         let key = ev.keystroke.key.as_str();
         let mut lines = Self::note_lines_mut_helper(&self.note_draft.content);
         let idx = self.note_active_line.min(lines.len() - 1);
@@ -1028,7 +1044,8 @@ impl TazkApp {
         }
 
         let prev_content = self.note_draft.content.clone();
-        let handled = crate::ui::components::text_field::apply_key_to_buffer(&mut lines[idx], ev, cx);
+        let handled =
+            crate::ui::components::text_field::apply_key_to_buffer(&mut lines[idx], ev, cx);
         if handled {
             let joined = lines.join("\n");
             if joined != prev_content {
@@ -1193,7 +1210,12 @@ impl TazkApp {
         cx.notify();
     }
 
-    pub fn convert_note_to_task(&mut self, note_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn convert_note_to_task(
+        &mut self,
+        note_id: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(note) = self.notes.iter().find(|n| n.id == note_id).cloned() {
             let now = Utc::now().timestamp_millis();
             let title = if note.title.trim().is_empty() {
@@ -1443,7 +1465,9 @@ impl Render for TazkApp {
         if let Some(overlay) = self.overlay.clone() {
             let overlay_el = match overlay {
                 Overlay::TaskEditor => ui::tasks::render_task_editor(self, window, cx),
-                Overlay::SmartFilterEditor => ui::tasks::render_smart_filter_editor(self, window, cx),
+                Overlay::SmartFilterEditor => {
+                    ui::tasks::render_smart_filter_editor(self, window, cx)
+                }
                 Overlay::HabitEditor => ui::habits::render_habit_editor(self, window, cx),
                 Overlay::HabitsOverview => ui::habits::render_habits_overview(self, window, cx),
                 Overlay::FocusTaskPicker => ui::focus::render_focus_task_picker(self, window, cx),

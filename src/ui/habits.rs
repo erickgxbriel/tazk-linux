@@ -1,6 +1,6 @@
 use chrono::Datelike as _;
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px};
+use gpui::{div, px, Context, FontWeight, Window};
 
 use crate::app::{Overlay, TazkApp};
 use crate::domain::recurrence::{epoch_day_to_date, today_epoch_day};
@@ -10,11 +10,11 @@ use crate::icons::icon;
 use crate::model::{HabitFrequencyType, HabitSection};
 use crate::theme::ActiveTheme as _;
 use crate::ui::components::badge::badge;
-use crate::ui::components::button::{ButtonVariant, button, icon_pill};
+use crate::ui::components::button::{button, icon_pill, ButtonVariant};
 use crate::ui::components::card::glass_card;
 use crate::ui::components::modal::modal_overlay;
 use crate::ui::components::text_field::{apply_key_to_buffer, text_field};
-use crate::ui::motion::{PRESS_SCALE_CARD, Pressing as _};
+use crate::ui::motion::{Pressing as _, PRESS_SCALE_CARD};
 
 pub fn render_habits(
     app: &TazkApp,
@@ -98,13 +98,18 @@ pub fn render_habits(
             if group.is_empty() {
                 continue;
             }
-            let mut sec_col = div().w_full().flex().flex_col().gap(theme.metrics.gap_xs).child(
-                div()
-                    .text_size(theme.metrics.text_xs)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.muted_foreground)
-                    .child(sec_label),
-            );
+            let mut sec_col = div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(theme.metrics.gap_xs)
+                .child(
+                    div()
+                        .text_size(theme.metrics.text_xs)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme.muted_foreground)
+                        .child(sec_label),
+                );
 
             for habit in group {
                 let hid = habit.id;
@@ -131,7 +136,11 @@ pub fn render_habits(
                     theme.muted_foreground
                 };
 
-                let mut meta = div().flex().flex_wrap().items_center().gap(theme.metrics.gap_xs);
+                let mut meta = div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(theme.metrics.gap_xs);
                 if app.habits_compact_mode {
                     meta = meta.child(badge(
                         format!("{streak}d"),
@@ -160,16 +169,13 @@ pub fn render_habits(
                     ));
                     meta = meta.child(badge(format!("{rate_30}% 30d"), rate_color, cx));
                     if let (Some(h), Some(m)) = (habit.reminder_hour, habit.reminder_minute) {
-                        meta = meta.child(badge(
-                            format!("{h:02}:{m:02}"),
-                            theme.status_info,
-                            cx,
-                        ));
+                        meta = meta.child(badge(format!("{h:02}:{m:02}"), theme.status_info, cx));
                     }
                     if let Some(goal) = habit.goal_days {
                         let start = habit.start_epoch_day.unwrap_or(today);
                         let elapsed = (today - start + 1).clamp(1, goal as i64);
-                        meta = meta.child(badge(format!("{elapsed}/{goal}d"), theme.status_info, cx));
+                        meta =
+                            meta.child(badge(format!("{elapsed}/{goal}d"), theme.status_info, cx));
                     }
                 }
 
@@ -287,17 +293,13 @@ pub fn render_habits(
                                 .rounded(px(999.))
                                 .bg(gpui::rgba(0xffffff12))
                                 .overflow_hidden()
-                                .child(
-                                    div()
-                                        .h_full()
-                                        .w(gpui::relative(pct))
-                                        .rounded(px(999.))
-                                        .bg(if done_today {
-                                            theme.status_success
-                                        } else {
-                                            theme.status_info
-                                        }),
-                                ),
+                                .child(div().h_full().w(gpui::relative(pct)).rounded(px(999.)).bg(
+                                    if done_today {
+                                        theme.status_success
+                                    } else {
+                                        theme.status_info
+                                    },
+                                )),
                         );
                     }
 
@@ -355,7 +357,11 @@ pub fn render_habits(
                     .id(("habit-card", hid as usize))
                     .flex()
                     .flex_col()
-                    .gap(if app.habits_compact_mode { px(0.) } else { px(10.) })
+                    .gap(if app.habits_compact_mode {
+                        px(0.)
+                    } else {
+                        px(10.)
+                    })
                     .p(pad)
                     .rounded(theme.radius_lg)
                     .bg(theme.card_fill())
@@ -391,98 +397,99 @@ pub fn render_habits(
                                     .items_center()
                                     .gap(theme.metrics.gap_md)
                                     .child(
-                                div()
-                                    .id(("habit-check", hid as usize))
-                                    .w(px(24.))
-                                    .h(px(24.))
-                                    .rounded(px(999.))
-                                    .border_1()
-                                    .border_color(if done_today {
-                                        theme.status_success
-                                    } else {
-                                        theme.muted_foreground.opacity(0.65)
-                                    })
-                                    .bg(if done_today {
-                                        theme.status_success.opacity(0.25)
-                                    } else {
-                                        gpui::transparent_black()
-                                    })
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .cursor_pointer()
-                                    .hover(move |st| {
-                                        if done_today {
-                                            st
-                                        } else {
-                                            st.border_color(theme.foreground.opacity(0.9))
-                                                .bg(gpui::rgba(0xffffff12))
-                                        }
-                                    })
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        if target > 1 {
-                                            this.step_habit_progress(hid, today, 1, cx);
-                                        } else {
-                                            this.toggle_habit_today(hid, today, cx);
-                                        }
-                                    }))
-                                    .when(done_today, |this| {
-                                        this.child(icon(
-                                            "icons/check.svg",
-                                            px(13.),
-                                            theme.status_success,
-                                        ))
-                                    }),
+                                        div()
+                                            .id(("habit-check", hid as usize))
+                                            .w(px(24.))
+                                            .h(px(24.))
+                                            .rounded(px(999.))
+                                            .border_1()
+                                            .border_color(if done_today {
+                                                theme.status_success
+                                            } else {
+                                                theme.muted_foreground.opacity(0.65)
+                                            })
+                                            .bg(if done_today {
+                                                theme.status_success.opacity(0.25)
+                                            } else {
+                                                gpui::transparent_black()
+                                            })
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .cursor_pointer()
+                                            .hover(move |st| {
+                                                if done_today {
+                                                    st
+                                                } else {
+                                                    st.border_color(theme.foreground.opacity(0.9))
+                                                        .bg(gpui::rgba(0xffffff12))
+                                                }
+                                            })
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                if target > 1 {
+                                                    this.step_habit_progress(hid, today, 1, cx);
+                                                } else {
+                                                    this.toggle_habit_today(hid, today, cx);
+                                                }
+                                            }))
+                                            .when(done_today, |this| {
+                                                this.child(icon(
+                                                    "icons/check.svg",
+                                                    px(13.),
+                                                    theme.status_success,
+                                                ))
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(4.))
+                                            .child(
+                                                div()
+                                                    .text_size(theme.metrics.text_base)
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .child(habit.name),
+                                            )
+                                            .child(meta),
+                                    ),
                             )
                             .child(
                                 div()
                                     .flex()
-                                    .flex_col()
-                                    .gap(px(4.))
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .child(right_controls)
                                     .child(
                                         div()
-                                            .text_size(theme.metrics.text_base)
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .child(habit.name),
-                                    )
-                                    .child(meta),
+                                            .id(("habit-more", hid as usize))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .w(px(26.))
+                                            .h(px(26.))
+                                            .rounded(theme.radius_sm)
+                                            .text_size(px(14.))
+                                            .text_color(theme.muted_foreground.opacity(0.55))
+                                            .cursor_pointer()
+                                            .hover(move |s| {
+                                                s.bg(theme.secondary_hover)
+                                                    .text_color(theme.foreground)
+                                            })
+                                            .on_click(cx.listener(
+                                                move |this, ev: &gpui::ClickEvent, _, cx| {
+                                                    cx.stop_propagation();
+                                                    this.open_context_menu(
+                                                        crate::app::ContextTarget::Habit(hid),
+                                                        ev.position(),
+                                                        cx,
+                                                    );
+                                                },
+                                            ))
+                                            .child("⋯"),
+                                    ),
                             ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(right_controls)
-                            .child(
-                                div()
-                                    .id(("habit-more", hid as usize))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .w(px(26.))
-                                    .h(px(26.))
-                                    .rounded(theme.radius_sm)
-                                    .text_size(px(14.))
-                                    .text_color(theme.muted_foreground.opacity(0.55))
-                                    .cursor_pointer()
-                                    .hover(move |s| {
-                                        s.bg(theme.secondary_hover).text_color(theme.foreground)
-                                    })
-                                    .on_click(cx.listener(
-                                        move |this, ev: &gpui::ClickEvent, _, cx| {
-                                            cx.stop_propagation();
-                                            this.open_context_menu(
-                                                crate::app::ContextTarget::Habit(hid),
-                                                ev.position(),
-                                                cx,
-                                            );
-                                        },
-                                    ))
-                                    .child("⋯"),
-                            ),
-                        ),
                     )
                     .when_some(detail_strip, |this, strip| this.child(strip));
 
@@ -746,7 +753,11 @@ pub fn render_habit_editor(
             div()
                 .text_size(theme.metrics.text_xl)
                 .font_weight(FontWeight::BOLD)
-                .child(if is_editing { s.habits_edit } else { s.habits_new }),
+                .child(if is_editing {
+                    s.habits_edit
+                } else {
+                    s.habits_new
+                }),
         )
         .child(text_field(
             "habit-name-input",
@@ -766,45 +777,49 @@ pub fn render_habit_editor(
         ))
         .child(section_row)
         .child(freq_row)
-        .when(draft.frequency_type == HabitFrequencyType::SpecificDays, |this| {
-            this.child(days_row)
-        })
-        .when(draft.frequency_type == HabitFrequencyType::XPerWeek, |this| {
-            this.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(theme.metrics.gap_sm)
-                    .child(button(
-                        "habit-tgt-dec",
-                        "−",
-                        ButtonVariant::Secondary,
-                        cx,
-                        cx.listener(|this, _, _, cx| {
-                            this.habit_draft.target_per_week =
-                                (this.habit_draft.target_per_week - 1).max(1);
-                            cx.notify();
-                        }),
-                    ))
-                    .child(
-                        div()
-                            .text_size(theme.metrics.text_base)
-                            .font_weight(FontWeight::BOLD)
-                            .child(format!("{}x / semana", draft.target_per_week)),
-                    )
-                    .child(button(
-                        "habit-tgt-inc",
-                        "+",
-                        ButtonVariant::Secondary,
-                        cx,
-                        cx.listener(|this, _, _, cx| {
-                            this.habit_draft.target_per_week =
-                                (this.habit_draft.target_per_week + 1).min(7);
-                            cx.notify();
-                        }),
-                    )),
-            )
-        })
+        .when(
+            draft.frequency_type == HabitFrequencyType::SpecificDays,
+            |this| this.child(days_row),
+        )
+        .when(
+            draft.frequency_type == HabitFrequencyType::XPerWeek,
+            |this| {
+                this.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(theme.metrics.gap_sm)
+                        .child(button(
+                            "habit-tgt-dec",
+                            "−",
+                            ButtonVariant::Secondary,
+                            cx,
+                            cx.listener(|this, _, _, cx| {
+                                this.habit_draft.target_per_week =
+                                    (this.habit_draft.target_per_week - 1).max(1);
+                                cx.notify();
+                            }),
+                        ))
+                        .child(
+                            div()
+                                .text_size(theme.metrics.text_base)
+                                .font_weight(FontWeight::BOLD)
+                                .child(format!("{}x / semana", draft.target_per_week)),
+                        )
+                        .child(button(
+                            "habit-tgt-inc",
+                            "+",
+                            ButtonVariant::Secondary,
+                            cx,
+                            cx.listener(|this, _, _, cx| {
+                                this.habit_draft.target_per_week =
+                                    (this.habit_draft.target_per_week + 1).min(7);
+                                cx.notify();
+                            }),
+                        )),
+                )
+            },
+        )
         .child(
             div()
                 .flex()

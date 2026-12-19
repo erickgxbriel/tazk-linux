@@ -1,7 +1,7 @@
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use gpui::prelude::*;
-use gpui::{Bounds, FontWeight, Hsla, PathBuilder, Pixels, canvas, div, point, px, rgb};
+use gpui::{canvas, div, point, px, rgb, Bounds, FontWeight, Hsla, PathBuilder, Pixels};
 
 /// Exact 1-to-1 port of Tazk Android's `FocusOrb` (`FocusScreen.kt`):
 /// 264px dial, 60 precision chronometer ticks inside the ring, hairline `#1E1E22` outer track,
@@ -65,8 +65,14 @@ pub fn render_focus_orb(
                         };
 
                         let mut tick = PathBuilder::stroke(px(if is_major { 1.5 } else { 1.0 }));
-                        tick.move_to(point(cx_p + px(tick_inner * cos_a), cy_p + px(tick_inner * sin_a)));
-                        tick.line_to(point(cx_p + px(tick_outer * cos_a), cy_p + px(tick_outer * sin_a)));
+                        tick.move_to(point(
+                            cx_p + px(tick_inner * cos_a),
+                            cy_p + px(tick_inner * sin_a),
+                        ));
+                        tick.line_to(point(
+                            cx_p + px(tick_outer * cos_a),
+                            cy_p + px(tick_outer * sin_a),
+                        ));
                         if let Ok(path) = tick.build() {
                             window.paint_path(path, tick_color);
                         }

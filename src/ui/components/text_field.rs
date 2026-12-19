@@ -1,7 +1,5 @@
 use gpui::prelude::*;
-use gpui::{
-    App, Context, FocusHandle, KeyDownEvent, SharedString, Window, div, px,
-};
+use gpui::{div, px, App, Context, FocusHandle, KeyDownEvent, SharedString, Window};
 
 use crate::theme::ActiveTheme as _;
 
@@ -65,19 +63,9 @@ pub fn text_field<V: 'static>(
         .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, window, cx| {
             on_edit(this, ev.clone(), window, cx);
         }))
-        .child(
-            div()
-                .flex_1()
-                .overflow_hidden()
-                .child(display),
-        )
+        .child(div().flex_1().overflow_hidden().child(display))
         .when(focused, |this| {
-            this.child(
-                div()
-                    .w(px(1.5))
-                    .h(px(14.))
-                    .bg(theme.primary.opacity(0.9)),
-            )
+            this.child(div().w(px(1.5)).h(px(14.)).bg(theme.primary.opacity(0.9)))
         })
 }
 

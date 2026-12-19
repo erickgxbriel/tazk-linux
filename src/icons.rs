@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use gpui::{AssetSource, Hsla, Pixels, Result, SharedString, Styled as _, Svg, svg};
+use gpui::{svg, AssetSource, Hsla, Pixels, Result, SharedString, Styled as _, Svg};
 
 const ICONS: &[(&str, &[u8])] = &[
     (
@@ -159,5 +159,9 @@ impl AssetSource for LucideAssets {
 
 /// Builds a crisp Lucide SVG icon tinted with `color`.
 pub fn icon(path: &'static str, size: Pixels, color: Hsla) -> Svg {
-    svg().path(path).size(size).text_color(color).flex_shrink_0()
+    svg()
+        .path(path)
+        .size(size)
+        .text_color(color)
+        .flex_shrink_0()
 }

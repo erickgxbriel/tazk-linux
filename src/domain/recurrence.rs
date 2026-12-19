@@ -49,7 +49,10 @@ mod tests {
         let fri = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
         let fri_epoch = date_to_epoch_day(fri);
 
-        assert_eq!(next_due_epoch_day(fri_epoch, TaskRecurrenceRule::None), None);
+        assert_eq!(
+            next_due_epoch_day(fri_epoch, TaskRecurrenceRule::None),
+            None
+        );
         assert_eq!(
             epoch_day_to_date(next_due_epoch_day(fri_epoch, TaskRecurrenceRule::Daily).unwrap()),
             NaiveDate::from_ymd_opt(2026, 12, 5).unwrap()

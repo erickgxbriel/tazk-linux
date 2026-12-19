@@ -25,15 +25,15 @@ pub fn matches_smart_filter(task: &Task, filter: &SmartFilter, today_epoch_day: 
 
     match filter.due_window {
         SmartFilterDueWindow::Any => true,
-        SmartFilterDueWindow::Overdue => task
-            .due_date_epoch_day
-            .is_some_and(|d| d < today_epoch_day),
+        SmartFilterDueWindow::Overdue => {
+            task.due_date_epoch_day.is_some_and(|d| d < today_epoch_day)
+        }
         SmartFilterDueWindow::Today => task
             .due_date_epoch_day
             .is_some_and(|d| d == today_epoch_day),
-        SmartFilterDueWindow::Upcoming => task
-            .due_date_epoch_day
-            .is_some_and(|d| d > today_epoch_day),
+        SmartFilterDueWindow::Upcoming => {
+            task.due_date_epoch_day.is_some_and(|d| d > today_epoch_day)
+        }
         SmartFilterDueWindow::NoDate => task.due_date_epoch_day.is_none(),
     }
 }

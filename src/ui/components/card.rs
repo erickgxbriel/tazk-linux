@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{App, Div, div};
+use gpui::{div, App, Div};
 
 use crate::theme::ActiveTheme as _;
 

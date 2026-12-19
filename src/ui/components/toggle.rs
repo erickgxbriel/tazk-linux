@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, Div, ElementId, SharedString, Stateful, div, px};
+use gpui::{div, px, App, ClickEvent, Div, ElementId, SharedString, Stateful};
 
 use crate::theme::ActiveTheme as _;
 
@@ -46,11 +46,7 @@ pub fn toggle_row(
         row = row.opacity(0.5);
     }
 
-    let thumb = div()
-        .w(px(16.))
-        .h(px(16.))
-        .rounded(px(999.))
-        .bg(thumb_bg);
+    let thumb = div().w(px(16.)).h(px(16.)).rounded(px(999.)).bg(thumb_bg);
 
     let track = div()
         .w(px(36.))

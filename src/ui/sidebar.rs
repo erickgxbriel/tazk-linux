@@ -1,11 +1,11 @@
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px};
+use gpui::{div, px, Context, FontWeight, Window};
 
 use crate::app::{Overlay, Tab, TazkApp};
 use crate::i18n::strings;
 use crate::icons::icon;
 use crate::theme::ActiveTheme as _;
-use crate::ui::motion::{PRESS_SCALE, Pressing as _};
+use crate::ui::motion::{Pressing as _, PRESS_SCALE};
 
 pub fn render_sidebar(
     app: &TazkApp,

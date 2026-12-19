@@ -1,6 +1,4 @@
-use gpui::{
-    App, Global, Hsla, Pixels, WindowBackgroundAppearance, px, rgb, rgba,
-};
+use gpui::{px, rgb, rgba, App, Global, Hsla, Pixels, WindowBackgroundAppearance};
 
 use crate::data::prefs::UserPrefs;
 use crate::ui::metrics::Metrics;
@@ -226,7 +224,10 @@ mod tests {
     #[test]
     fn backdrop_selects_blurred_when_enabled() {
         assert_eq!(backdrop(true, true), WindowBackgroundAppearance::Blurred);
-        assert_eq!(backdrop(false, true), WindowBackgroundAppearance::Transparent);
+        assert_eq!(
+            backdrop(false, true),
+            WindowBackgroundAppearance::Transparent
+        );
     }
 
     #[test]

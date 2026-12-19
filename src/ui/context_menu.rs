@@ -1,12 +1,12 @@
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, FontWeight, Window, div, px};
+use gpui::{div, px, AnyElement, Context, FontWeight, Window};
 
 use crate::app::{ContextMenuState, ContextTarget, TazkApp};
 use crate::domain::recurrence::today_epoch_day;
 use crate::i18n::strings;
 use crate::icons::icon;
 use crate::theme::ActiveTheme as _;
-use crate::ui::glass::{Glass as _, blurring, popover_fill};
+use crate::ui::glass::{blurring, popover_fill, Glass as _};
 
 fn menu_item(
     id: &'static str,

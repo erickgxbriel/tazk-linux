@@ -3,7 +3,9 @@ use std::fs;
 use std::path::Path;
 
 use crate::data::backup;
-use crate::model::{BackupSnapshot, FocusSession, Habit, HabitLog, Note, SmartFilter, Subtask, Task};
+use crate::model::{
+    BackupSnapshot, FocusSession, Habit, HabitLog, Note, SmartFilter, Subtask, Task,
+};
 
 pub const LINUX_SYNC_FILE: &str = "tazk-linux.json";
 
@@ -16,8 +18,11 @@ pub fn merge_snapshots(local: &BackupSnapshot, peer: &BackupSnapshot) -> BackupS
     let (habits, peer_habit_id_map) = merge_habits(&local.habits, &peer.habits);
     let smart_filters = merge_smart_filters(&local.smart_filters, &peer.smart_filters);
     let subtasks = merge_subtasks(&local.subtasks, &peer.subtasks, &peer_task_id_map);
-    let focus_sessions =
-        merge_focus_sessions(&local.focus_sessions, &peer.focus_sessions, &peer_task_id_map);
+    let focus_sessions = merge_focus_sessions(
+        &local.focus_sessions,
+        &peer.focus_sessions,
+        &peer_task_id_map,
+    );
     let habit_logs = merge_habit_logs(&local.habit_logs, &peer.habit_logs, &peer_habit_id_map);
 
     BackupSnapshot {
@@ -322,7 +327,11 @@ fn merge_habit_logs(
         }
     }
     let mut out: Vec<HabitLog> = map.into_values().collect();
-    out.sort_by(|a, b| b.epoch_day.cmp(&a.epoch_day).then_with(|| a.habit_id.cmp(&b.habit_id)));
+    out.sort_by(|a, b| {
+        b.epoch_day
+            .cmp(&a.epoch_day)
+            .then_with(|| a.habit_id.cmp(&b.habit_id))
+    });
     out
 }
 
@@ -397,7 +406,9 @@ pub fn sync_with_folder(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{FocusMode, HabitFrequencyType, HabitSection, TaskPriority, TaskRecurrenceRule};
+    use crate::model::{
+        FocusMode, HabitFrequencyType, HabitSection, TaskPriority, TaskRecurrenceRule,
+    };
 
     fn task(id: i64, sync_id: &str, title: &str, updated: i64) -> Task {
         Task {
@@ -616,12 +627,10 @@ mod tests {
         );
 
         assert_eq!(merged.focus_sessions.len(), 2);
-        assert!(
-            merged
-                .focus_sessions
-                .iter()
-                .any(|s| s.started_at_millis == 5000 && s.task_id == Some(android_task_id))
-        );
+        assert!(merged
+            .focus_sessions
+            .iter()
+            .any(|s| s.started_at_millis == 5000 && s.task_id == Some(android_task_id)));
 
         assert_eq!(merged.habit_logs.len(), 2);
         let day_20k = merged

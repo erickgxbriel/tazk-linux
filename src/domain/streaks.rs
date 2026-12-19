@@ -25,11 +25,7 @@ pub fn is_scheduled_on(habit: &Habit, epoch_day: i64) -> bool {
     }
 }
 
-pub fn calculate_streak(
-    habit: &Habit,
-    completed_days: &HashSet<i64>,
-    today_epoch_day: i64,
-) -> i32 {
+pub fn calculate_streak(habit: &Habit, completed_days: &HashSet<i64>, today_epoch_day: i64) -> i32 {
     match habit.frequency_type {
         HabitFrequencyType::Daily => {
             let mut streak = 0;

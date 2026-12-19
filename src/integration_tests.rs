@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use crate::data::db::Database;
 use crate::data::sync::merge_snapshots;
 use crate::domain::markdown::toggle_checklist_line;
-use crate::domain::reminders::{ReminderKey, collect_due_habit_reminders, collect_due_reminders};
+use crate::domain::reminders::{collect_due_habit_reminders, collect_due_reminders, ReminderKey};
 use crate::domain::search::search_all;
 use crate::model::{
     FocusMode, FocusSession, Habit, HabitFrequencyType, HabitSection, Note, SmartFilter,
@@ -60,7 +60,12 @@ fn sample_habit(name: &str, sync_id: &str) -> Habit {
 fn task_subtasks_toggle_and_count_end_to_end() {
     let mut db = Database::open_in_memory().expect("open in-memory db");
     let task_id = db
-        .save_task(&sample_task("Planejar sprint", Some(20_000), Some(600), "task-1"))
+        .save_task(&sample_task(
+            "Planejar sprint",
+            Some(20_000),
+            Some(600),
+            "task-1",
+        ))
         .expect("save task");
 
     let items = vec![
@@ -108,7 +113,12 @@ fn task_subtasks_toggle_and_count_end_to_end() {
 fn pomodoro_session_increments_linked_task_count_and_matches_search() {
     let db = Database::open_in_memory().expect("open in-memory db");
     let task_id = db
-        .save_task(&sample_task("Escrever docs", Some(20_000), None, "task-pomo"))
+        .save_task(&sample_task(
+            "Escrever docs",
+            Some(20_000),
+            None,
+            "task-pomo",
+        ))
         .expect("save task");
 
     let session = FocusSession {
@@ -132,7 +142,11 @@ fn pomodoro_session_increments_linked_task_count_and_matches_search() {
     let sessions = db.get_all_focus_sessions().expect("get sessions");
     let results = search_all("rust", &tasks, &[], &[], &[], &sessions);
     assert_eq!(results.tasks.len(), 1, "task should match");
-    assert_eq!(results.focus_sessions.len(), 1, "linked session should match");
+    assert_eq!(
+        results.focus_sessions.len(),
+        1,
+        "linked session should match"
+    );
 }
 
 #[test]
@@ -158,15 +172,18 @@ fn note_lifecycle_checklist_soft_delete_restore_and_permanent_delete() {
     loaded.deleted_at_millis = Some(2_000);
     loaded.updated_at_millis = 2_000;
     db.save_note(&loaded).expect("soft delete");
-    assert!(db.get_all_notes().expect("get notes")[0].deleted_at_millis.is_some());
+    assert!(db.get_all_notes().expect("get notes")[0]
+        .deleted_at_millis
+        .is_some());
 
     loaded.deleted_at_millis = None;
     loaded.updated_at_millis = 3_000;
     db.save_note(&loaded).expect("restore");
-    assert!(db.get_all_notes().expect("get notes")[0].deleted_at_millis.is_none());
+    assert!(db.get_all_notes().expect("get notes")[0]
+        .deleted_at_millis
+        .is_none());
 
-    db.delete_note_permanently(note_id)
-        .expect("delete forever");
+    db.delete_note_permanently(note_id).expect("delete forever");
     assert!(db.get_all_notes().expect("get notes").is_empty());
 }
 
@@ -241,8 +258,14 @@ fn two_db_syncthing_lww_roundtrip_and_idempotency() {
     assert_eq!(merged.subtasks[0].task_id, merged.tasks[0].id);
 
     let merged_again = merge_snapshots(&merged, &peer_snap);
-    assert_eq!(merged_again.tasks, merged.tasks, "second merge must be idempotent");
-    assert_eq!(merged_again.subtasks, merged.subtasks, "subtask merge must be idempotent");
+    assert_eq!(
+        merged_again.tasks, merged.tasks,
+        "second merge must be idempotent"
+    );
+    assert_eq!(
+        merged_again.subtasks, merged.subtasks,
+        "subtask merge must be idempotent"
+    );
 }
 
 #[test]
@@ -275,9 +298,10 @@ fn backup_v7_snapshot_roundtrip_preserves_all_entities() {
         sync_id: "n-v7".to_string(),
     })
     .expect("note");
-    let hid = src.save_habit(&sample_habit("Hábito v7", "h-v7")).expect("habit");
-    src.set_habit_progress(hid, 20_000, 2)
-        .expect("habit log");
+    let hid = src
+        .save_habit(&sample_habit("Hábito v7", "h-v7"))
+        .expect("habit");
+    src.set_habit_progress(hid, 20_000, 2).expect("habit log");
     src.save_focus_session(&FocusSession {
         id: 0,
         task_id: Some(tid),

@@ -1,6 +1,6 @@
 use chrono::Utc;
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px, rgba};
+use gpui::{div, px, rgba, Context, FontWeight, Window};
 
 use crate::app::{Overlay, TazkApp};
 use crate::domain::focus_engine::FocusPhase;
@@ -8,10 +8,10 @@ use crate::i18n::strings;
 use crate::icons::icon;
 use crate::model::FocusMode;
 use crate::theme::ActiveTheme as _;
-use crate::ui::components::button::{ButtonVariant, button};
+use crate::ui::components::button::{button, ButtonVariant};
 use crate::ui::components::modal::modal_overlay;
 use crate::ui::focus_orb::render_focus_orb;
-use crate::ui::motion::{PRESS_SCALE, Pressing as _};
+use crate::ui::motion::{Pressing as _, PRESS_SCALE};
 
 type ClickHandler = Box<dyn Fn(&mut TazkApp, &mut Context<TazkApp>)>;
 
@@ -234,22 +234,18 @@ pub fn render_focus(
                     .pressing("focus-dismiss", PRESS_SCALE, window, cx)
                     .child(s.focus_dismiss),
             ),
-        FocusPhase::BreakCompleted => div()
-            .flex()
-            .items_center()
-            .gap(px(10.))
-            .child(primary_cta(
-                "focus-start-next",
-                s.focus_start_next,
-                "icons/play.svg",
-                window,
-                cx,
-                Box::new(|this, cx| {
-                    this.focus_engine
-                        .start_next_pomodoro_from_alert(Utc::now().timestamp_millis());
-                    cx.notify();
-                }),
-            )),
+        FocusPhase::BreakCompleted => div().flex().items_center().gap(px(10.)).child(primary_cta(
+            "focus-start-next",
+            s.focus_start_next,
+            "icons/play.svg",
+            window,
+            cx,
+            Box::new(|this, cx| {
+                this.focus_engine
+                    .start_next_pomodoro_from_alert(Utc::now().timestamp_millis());
+                cx.notify();
+            }),
+        )),
         _ => {
             let mut row = div().flex().items_center().gap(px(12.)).child(primary_cta(
                 "focus-play-pause",
@@ -385,7 +381,11 @@ pub fn render_focus(
                             this.open_overlay(Overlay::FocusTaskPicker, window, cx);
                         }))
                         .pressing("focus-task-picker-btn", PRESS_SCALE, window, cx)
-                        .child(icon("icons/circle-check.svg", px(13.), theme.muted_foreground))
+                        .child(icon(
+                            "icons/circle-check.svg",
+                            px(13.),
+                            theme.muted_foreground,
+                        ))
                         .child(
                             div()
                                 .text_size(px(12.5))
@@ -419,7 +419,12 @@ pub fn render_focus_task_picker(
     let theme = *cx.theme();
     let s = strings(app.prefs.language);
     let current_id = app.focus_engine.linked_task_id;
-    let open_tasks: Vec<_> = app.tasks.iter().filter(|t| !t.is_completed).cloned().collect();
+    let open_tasks: Vec<_> = app
+        .tasks
+        .iter()
+        .filter(|t| !t.is_completed)
+        .cloned()
+        .collect();
 
     let mut rows = div().flex().flex_col().gap(px(4.)).child(
         div()

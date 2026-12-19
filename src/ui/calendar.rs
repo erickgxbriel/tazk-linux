@@ -1,6 +1,6 @@
 use chrono::{Datelike, NaiveDate};
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px};
+use gpui::{div, px, Context, FontWeight, Window};
 
 use crate::app::TazkApp;
 use crate::domain::recurrence::{date_to_epoch_day, epoch_day_to_date, today_epoch_day};
@@ -9,7 +9,7 @@ use crate::i18n::strings;
 use crate::icons::icon;
 use crate::theme::ActiveTheme as _;
 use crate::ui::components::badge::badge;
-use crate::ui::components::button::{ButtonVariant, button, icon_pill};
+use crate::ui::components::button::{button, icon_pill, ButtonVariant};
 use crate::ui::components::card::glass_card;
 use crate::ui::motion::Rising as _;
 
@@ -510,10 +510,16 @@ mod tests {
 
         let dec15 = date_to_epoch_day(NaiveDate::from_ymd_opt(2026, 12, 15).unwrap());
         let jan_next = epoch_day_to_date(shift_month(dec15, 1));
-        assert_eq!((jan_next.year(), jan_next.month(), jan_next.day()), (2027, 1, 15));
+        assert_eq!(
+            (jan_next.year(), jan_next.month(), jan_next.day()),
+            (2027, 1, 15)
+        );
 
         let jan15 = date_to_epoch_day(NaiveDate::from_ymd_opt(2026, 1, 15).unwrap());
         let dec_prev = epoch_day_to_date(shift_month(jan15, -1));
-        assert_eq!((dec_prev.year(), dec_prev.month(), dec_prev.day()), (2025, 12, 15));
+        assert_eq!(
+            (dec_prev.year(), dec_prev.month(), dec_prev.day()),
+            (2025, 12, 15)
+        );
     }
 }

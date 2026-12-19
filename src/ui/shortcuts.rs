@@ -1,9 +1,9 @@
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, FontWeight, Window, div, px};
+use gpui::{div, px, AnyElement, Context, FontWeight, Window};
 
 use crate::app::TazkApp;
 use crate::theme::ActiveTheme as _;
-use crate::ui::components::button::{ButtonVariant, button};
+use crate::ui::components::button::{button, ButtonVariant};
 use crate::ui::components::modal::modal_overlay;
 
 pub fn render_shortcuts_overlay(

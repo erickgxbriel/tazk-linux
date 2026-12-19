@@ -1,11 +1,11 @@
 use gpui::prelude::*;
-use gpui::{Context, FontWeight, Window, div, px};
+use gpui::{div, px, Context, FontWeight, Window};
 
 use crate::app::TazkApp;
 use crate::data::prefs::{FocusAlertMode, Language, MAX_WINDOW_OPACITY, MIN_WINDOW_OPACITY};
 use crate::i18n::strings;
 use crate::theme::{ActiveTheme as _, Rounding, WindowBlur};
-use crate::ui::components::button::{ButtonVariant, button, icon_pill};
+use crate::ui::components::button::{button, icon_pill, ButtonVariant};
 use crate::ui::components::modal::modal_overlay;
 use crate::ui::components::text_field::{apply_key_to_buffer, text_field};
 use crate::ui::components::toggle::toggle_row;
@@ -159,7 +159,10 @@ pub fn render_settings_overlay(
             if blur_supported {
                 s.settings_blur_window.to_string()
             } else {
-                format!("{} ({})", s.settings_blur_window, s.settings_blur_unsupported)
+                format!(
+                    "{} ({})",
+                    s.settings_blur_window, s.settings_blur_unsupported
+                )
             },
             app.prefs.window_blur && blur_supported,
             !blur_supported,
