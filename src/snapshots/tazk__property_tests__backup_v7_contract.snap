@@ -1,0 +1,109 @@
+---
+source: src/property_tests.rs
+expression: snapshot
+---
+{
+  "version": 7,
+  "exportedAtMillis": 1700000000000,
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Contrato Android",
+      "notes": "Verificar camelCase",
+      "tags": "work,sync",
+      "isAlarm": true,
+      "priority": 3,
+      "dueDateEpochDay": 20000,
+      "dueTimeMinutes": 540,
+      "durationMinutes": 30,
+      "reminderOffsetsMinutes": "15,5",
+      "estimatedPomodoros": 2,
+      "completedPomodoros": 1,
+      "recurrenceRule": "DAILY",
+      "isCompleted": false,
+      "completedAtMillis": null,
+      "createdAtMillis": 1700000000000,
+      "sortOrder": 0,
+      "syncId": "task-uuid-1",
+      "updatedAtMillis": 1700000001000,
+      "deletedAtMillis": null
+    }
+  ],
+  "subtasks": [
+    {
+      "id": 1,
+      "taskId": 1,
+      "title": "Validar campos",
+      "isCompleted": true,
+      "position": 0
+    }
+  ],
+  "notes": [
+    {
+      "id": 1,
+      "title": "Nota",
+      "content": "- [x] Ok",
+      "tags": "docs",
+      "isPinned": true,
+      "isLocked": false,
+      "deletedAtMillis": null,
+      "createdAtMillis": 1700000000000,
+      "updatedAtMillis": 1700000002000,
+      "syncId": "note-uuid-1"
+    }
+  ],
+  "focusSessions": [
+    {
+      "id": 1,
+      "taskId": 1,
+      "mode": "POMODORO",
+      "plannedSeconds": 1500,
+      "netFocusSeconds": 1500,
+      "pausedSeconds": 0,
+      "startedAtMillis": 1700000000000,
+      "endedAtMillis": 1700001500000,
+      "isCompleted": true
+    }
+  ],
+  "habits": [
+    {
+      "id": 1,
+      "name": "Água",
+      "frequencyType": "DAILY",
+      "daysMask": 127,
+      "targetPerWeek": 7,
+      "reminderHour": 9,
+      "reminderMinute": 30,
+      "createdAtMillis": 1700000000000,
+      "section": "MORNING",
+      "startEpochDay": 20000,
+      "goalDays": 30,
+      "dailyTargetCount": 8,
+      "unitLabel": "copos",
+      "syncId": "habit-uuid-1",
+      "updatedAtMillis": 1700000003000,
+      "deletedAtMillis": null
+    }
+  ],
+  "habitLogs": [
+    {
+      "id": 1,
+      "habitId": 1,
+      "epochDay": 20000,
+      "completedAtMillis": 1700000004000,
+      "progressCount": 5
+    }
+  ],
+  "smartFilters": [
+    {
+      "id": 1,
+      "name": "Urgentes",
+      "priorityLevel": 3,
+      "tagFilter": "work",
+      "dueWindow": "TODAY",
+      "createdAtMillis": 1700000000000,
+      "syncId": "sf-uuid-1",
+      "deletedAtMillis": null
+    }
+  ]
+}

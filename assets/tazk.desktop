@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tazk
+GenericName=Task, Notes, Focus & Habit Tracker
+Comment=Minimalist, offline-first task, notes, calendar, focus, and habit tracker
+Exec=tazk
+Icon=tazk
+Terminal=false
+Categories=Office;Utility;
+StartupNotify=true
+StartupWMClass=tazk

@@ -1,0 +1,4 @@
+/target
+/sonora
+**/*.rs.bk
+.DS_Store
