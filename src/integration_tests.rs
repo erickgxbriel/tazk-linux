@@ -451,3 +451,28 @@ fn snooze_task_schedule_handles_midnight_rollover() {
     assert_eq!(snooze_task_schedule(20_000, 600, 10), (20_000, 610));
     assert_eq!(snooze_task_schedule(20_000, 1435, 10), (20_001, 5));
 }
+
+#[test]
+fn restore_task_and_habit_clear_tombstone() {
+    let db = Database::open_in_memory().expect("open db");
+    let tid = db
+        .save_task(&sample_task(
+            "Desfazer tarefa",
+            Some(20_000),
+            None,
+            "undo-t",
+        ))
+        .expect("save task");
+    db.soft_delete_task(tid).expect("soft delete task");
+    assert!(db.get_all_tasks().unwrap().is_empty());
+    db.restore_task(tid).expect("restore task");
+    assert_eq!(db.get_all_tasks().unwrap().len(), 1);
+
+    let hid = db
+        .save_habit(&sample_habit("Desfazer hábito", "undo-h"))
+        .expect("save habit");
+    db.soft_delete_habit(hid).expect("soft delete habit");
+    assert!(db.get_all_habits().unwrap().is_empty());
+    db.restore_habit(hid).expect("restore habit");
+    assert_eq!(db.get_all_habits().unwrap().len(), 1);
+}

@@ -174,6 +174,7 @@ pub struct TazkApp {
     pub focus_engine: FocusTimerEngine,
     pub search_query: String,
     pub status_message: Option<String>,
+    pub undo_toast: Option<UndoToast>,
     pub fired_reminders: HashSet<ReminderKey>,
     syncthing_last_sig: Option<u64>,
     syncthing_last_check: Option<std::time::Instant>,
@@ -258,6 +259,7 @@ impl TazkApp {
             focus_engine: FocusTimerEngine::default(),
             search_query: String::new(),
             status_message: None,
+            undo_toast: None,
             fired_reminders: HashSet::new(),
             syncthing_last_sig: None,
             syncthing_last_check: None,
@@ -498,7 +500,9 @@ impl TazkApp {
     }
 
     pub fn delete_task(&mut self, task_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        let msg = strings(self.prefs.language).toast_task_deleted;
         let _ = self.db.soft_delete_task(task_id);
+        self.show_undo_toast(UndoAction::Task(task_id), msg);
         self.reload_data();
         if self.overlay == Some(Overlay::TaskEditor) {
             self.close_overlay(window, cx);
@@ -748,6 +752,15 @@ impl TazkApp {
             changed = true;
         }
 
+        if self
+            .undo_toast
+            .as_ref()
+            .is_some_and(|t| std::time::Instant::now() >= t.expires_at)
+        {
+            self.undo_toast = None;
+            changed = true;
+        }
+
         if changed {
             cx.notify();
         }
@@ -908,7 +921,9 @@ impl TazkApp {
     }
 
     pub fn delete_habit(&mut self, habit_id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        let msg = strings(self.prefs.language).toast_habit_deleted;
         let _ = self.db.soft_delete_habit(habit_id);
+        self.show_undo_toast(UndoAction::Habit(habit_id), msg);
         self.reload_data();
         if self.overlay == Some(Overlay::HabitEditor) {
             self.close_overlay(window, cx);
@@ -1236,10 +1251,12 @@ impl TazkApp {
 
     pub fn soft_delete_note(&mut self, note_id: i64, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(mut note) = self.notes.iter().find(|n| n.id == note_id).cloned() {
+            let msg = strings(self.prefs.language).toast_note_trashed;
             let now = Utc::now().timestamp_millis();
             note.deleted_at_millis = Some(now);
             note.updated_at_millis = now;
             let _ = self.db.save_note(&note);
+            self.show_undo_toast(UndoAction::Note(note_id), msg);
             self.reload_data();
             if self.overlay == Some(Overlay::NoteEditor) {
                 self.close_overlay(window, cx);
@@ -1247,6 +1264,35 @@ impl TazkApp {
                 cx.notify();
             }
         }
+    }
+
+    pub fn show_undo_toast(&mut self, action: UndoAction, message: &'static str) {
+        self.undo_toast = Some(UndoToast {
+            action,
+            message,
+            expires_at: std::time::Instant::now() + Duration::from_secs(6),
+        });
+    }
+
+    pub fn trigger_undo(&mut self, cx: &mut Context<Self>) {
+        let Some(toast) = self.undo_toast.take() else {
+            return;
+        };
+        match toast.action {
+            UndoAction::Task(id) => {
+                let _ = self.db.restore_task(id);
+                self.reload_data();
+            }
+            UndoAction::Habit(id) => {
+                let _ = self.db.restore_habit(id);
+                self.reload_data();
+            }
+            UndoAction::Note(id) => {
+                self.restore_note(id, cx);
+                return;
+            }
+        }
+        cx.notify();
     }
 
     pub fn restore_note(&mut self, note_id: i64, cx: &mut Context<Self>) {
@@ -1665,8 +1711,74 @@ impl Render for TazkApp {
             ));
         }
 
+        if let Some(toast) = self.undo_toast.clone() {
+            let theme = *cx.theme();
+            let s = strings(self.prefs.language);
+            root = root.child(
+                div()
+                    .absolute()
+                    .bottom(px(20.))
+                    .left_0()
+                    .right_0()
+                    .flex()
+                    .justify_center()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(theme.metrics.gap_md)
+                            .px(px(14.))
+                            .py(px(10.))
+                            .rounded(theme.radius_lg)
+                            .bg(theme.popover)
+                            .border_1()
+                            .border_color(theme.border)
+                            .shadow_lg()
+                            .child(
+                                div()
+                                    .text_size(theme.metrics.text_sm)
+                                    .text_color(theme.foreground)
+                                    .child(toast.message),
+                            )
+                            .child(ui::components::button::button(
+                                "btn-undo-toast",
+                                s.btn_undo,
+                                ui::components::button::ButtonVariant::Primary,
+                                cx,
+                                cx.listener(|this, _, _, cx| {
+                                    this.trigger_undo(cx);
+                                }),
+                            ))
+                            .child(ui::components::button::button(
+                                "btn-dismiss-toast",
+                                "×",
+                                ui::components::button::ButtonVariant::Ghost,
+                                cx,
+                                cx.listener(|this, _, _, cx| {
+                                    this.undo_toast = None;
+                                    cx.notify();
+                                }),
+                            )),
+                    ),
+            );
+        }
+
         root
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UndoAction {
+    Task(i64),
+    Habit(i64),
+    Note(i64),
+}
+
+#[derive(Debug, Clone)]
+pub struct UndoToast {
+    pub action: UndoAction,
+    pub message: &'static str,
+    pub expires_at: std::time::Instant,
 }
 
 pub(crate) fn current_minutes_of_day(now: chrono::DateTime<Local>) -> i32 {

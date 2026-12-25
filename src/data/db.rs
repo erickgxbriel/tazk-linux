@@ -333,6 +333,15 @@ impl Database {
         Ok(())
     }
 
+    pub fn restore_task(&self, task_id: i64) -> Result<()> {
+        let now = Utc::now().timestamp_millis();
+        self.conn.execute(
+            "UPDATE tasks SET deleted_at_millis = NULL, updated_at_millis = ?1 WHERE id = ?2",
+            params![now, task_id],
+        )?;
+        Ok(())
+    }
+
     pub fn postpone_overdue_to_today(&self, today_epoch_day: i64) -> Result<()> {
         let now = Utc::now().timestamp_millis();
         self.conn.execute(
@@ -746,6 +755,15 @@ impl Database {
         let now = Utc::now().timestamp_millis();
         self.conn.execute(
             "UPDATE habits SET deleted_at_millis = ?1, updated_at_millis = ?1 WHERE id = ?2",
+            params![now, habit_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn restore_habit(&self, habit_id: i64) -> Result<()> {
+        let now = Utc::now().timestamp_millis();
+        self.conn.execute(
+            "UPDATE habits SET deleted_at_millis = NULL, updated_at_millis = ?1 WHERE id = ?2",
             params![now, habit_id],
         )?;
         Ok(())

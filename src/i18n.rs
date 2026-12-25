@@ -46,6 +46,10 @@ pub struct Strings {
     pub btn_cancel: &'static str,
     pub btn_delete: &'static str,
     pub btn_close: &'static str,
+    pub btn_undo: &'static str,
+    pub toast_task_deleted: &'static str,
+    pub toast_habit_deleted: &'static str,
+    pub toast_note_trashed: &'static str,
 
     pub calendar_today: &'static str,
     pub calendar_empty: &'static str,
@@ -251,6 +255,10 @@ pub fn strings(lang: Language) -> Strings {
             btn_cancel: "Cancelar",
             btn_delete: "Excluir",
             btn_close: "Fechar",
+            btn_undo: "Desfazer",
+            toast_task_deleted: "Tarefa excluída",
+            toast_habit_deleted: "Hábito excluído",
+            toast_note_trashed: "Nota movida para a lixeira",
 
             calendar_today: "Hoje",
             calendar_empty: "Nada agendado para este dia.",
@@ -467,6 +475,10 @@ pub fn strings(lang: Language) -> Strings {
             btn_cancel: "Cancel",
             btn_delete: "Delete",
             btn_close: "Close",
+            btn_undo: "Undo",
+            toast_task_deleted: "Task deleted",
+            toast_habit_deleted: "Habit deleted",
+            toast_note_trashed: "Note moved to trash",
 
             calendar_today: "Today",
             calendar_empty: "Nothing scheduled for this day.",
@@ -683,6 +695,10 @@ pub fn strings(lang: Language) -> Strings {
             btn_cancel: "Cancelar",
             btn_delete: "Eliminar",
             btn_close: "Cerrar",
+            btn_undo: "Deshacer",
+            toast_task_deleted: "Tarea eliminada",
+            toast_habit_deleted: "Hábito eliminado",
+            toast_note_trashed: "Nota movida a la papelera",
 
             calendar_today: "Hoy",
             calendar_empty: "Nada programado para este día.",
@@ -886,6 +902,10 @@ mod tests {
             assert!(!s.notif_complete.is_empty());
             assert!(!s.notif_snooze_10m.is_empty());
             assert!(!s.notif_mark_done.is_empty());
+            assert!(!s.btn_undo.is_empty());
+            assert!(!s.toast_task_deleted.is_empty());
+            assert!(!s.toast_habit_deleted.is_empty());
+            assert!(!s.toast_note_trashed.is_empty());
             assert!(!s.round_square.is_empty());
             assert!(!s.round_subtle.is_empty());
             assert!(!s.round_rounded.is_empty());
