@@ -443,3 +443,11 @@ fn soft_delete_tombstone_wins_in_lww_sync_and_stays_hidden_in_ui() {
         "newer tombstone must not be resurrected by older peer"
     );
 }
+
+#[test]
+fn snooze_task_schedule_handles_midnight_rollover() {
+    use crate::app::snooze_task_schedule;
+
+    assert_eq!(snooze_task_schedule(20_000, 600, 10), (20_000, 610));
+    assert_eq!(snooze_task_schedule(20_000, 1435, 10), (20_001, 5));
+}

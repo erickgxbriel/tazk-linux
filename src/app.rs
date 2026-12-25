@@ -675,9 +675,9 @@ impl TazkApp {
         let today = today_epoch_day();
         prune_old_reminders(&mut self.fired_reminders, today);
         let now_minutes = current_minutes_of_day(Local::now());
-        let open_label = strings(self.prefs.language).tray_open;
+        let s = strings(self.prefs.language);
         let open_tx = crate::tray::action_sender(cx);
-        for (summary, body) in collect_due_notifications(
+        for item in collect_pending_notifications(
             &self.tasks,
             &self.habits,
             &self.habit_logs,
@@ -685,7 +685,15 @@ impl TazkApp {
             now_minutes,
             &mut self.fired_reminders,
         ) {
-            spawn_clickable_notification(summary, body, None, open_label, open_tx.clone());
+            spawn_action_notification(
+                item,
+                None,
+                s.tray_open,
+                s.notif_complete,
+                s.notif_snooze_10m,
+                s.notif_mark_done,
+                open_tx.clone(),
+            );
         }
 
         // Lightweight Syncthing watcher: check peer file signature every 15s
@@ -1380,6 +1388,53 @@ impl TazkApp {
         }
     }
 
+    pub fn snooze_task_minutes(&mut self, task_id: i64, minutes: i32, cx: &mut Context<Self>) {
+        let Some(mut task) = self.tasks.iter().find(|t| t.id == task_id).cloned() else {
+            return;
+        };
+        let today = today_epoch_day();
+        let base_day = task.due_date_epoch_day.unwrap_or(today);
+        let base_min = task
+            .due_time_minutes
+            .unwrap_or_else(|| current_minutes_of_day(Local::now()));
+        let (next_day, next_min) = snooze_task_schedule(base_day, base_min, minutes);
+        task.due_date_epoch_day = Some(next_day);
+        task.due_time_minutes = Some(next_min);
+        task.updated_at_millis = Utc::now().timestamp_millis();
+        self.fired_reminders.retain(|&(id, _, _, _)| id != task_id);
+        if self.db.save_task(&task).is_ok() {
+            self.reload_data();
+            cx.notify();
+        }
+    }
+
+    pub fn complete_habit_from_notification(
+        &mut self,
+        habit_id: i64,
+        epoch_day: i64,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(habit) = self.habits.iter().find(|h| h.id == habit_id) else {
+            return;
+        };
+        let target = habit.daily_target_count.max(1);
+        let current = self
+            .habit_logs
+            .iter()
+            .find(|l| l.habit_id == habit_id && l.epoch_day == epoch_day)
+            .map(|l| l.progress_count)
+            .unwrap_or(0);
+        if current < target
+            && self
+                .db
+                .set_habit_progress(habit_id, epoch_day, target)
+                .is_ok()
+        {
+            self.reload_data();
+            cx.notify();
+        }
+    }
+
     /// Tray quick action: focus the Focus tab and start a 25-minute Pomodoro session.
     pub fn start_tray_pomodoro(&mut self, cx: &mut Context<Self>) {
         self.active_tab = Tab::Focus;
@@ -1618,7 +1673,56 @@ pub(crate) fn current_minutes_of_day(now: chrono::DateTime<Local>) -> i32 {
     (now.hour() * 60 + now.minute()) as i32
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum NotificationKind {
+    Task(i64),
+    Habit(i64),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PendingNotification {
+    pub kind: NotificationKind,
+    pub summary: String,
+    pub body: String,
+}
+
+pub(crate) fn snooze_task_schedule(day: i64, time_min: i32, add_minutes: i32) -> (i64, i32) {
+    let raw = time_min + add_minutes;
+    let day_shift = i64::from(raw.div_euclid(1440));
+    (day + day_shift, raw.rem_euclid(1440))
+}
+
+/// Collects all due task and habit reminders with their entity IDs for native notification actions.
+pub(crate) fn collect_pending_notifications(
+    tasks: &[Task],
+    habits: &[Habit],
+    habit_logs: &[HabitLog],
+    today_epoch_day: i64,
+    now_minutes: i32,
+    fired: &mut HashSet<ReminderKey>,
+) -> Vec<PendingNotification> {
+    let mut notifications = Vec::new();
+    for (id, title, offset) in collect_due_reminders(tasks, today_epoch_day, now_minutes, fired) {
+        notifications.push(PendingNotification {
+            kind: NotificationKind::Task(id),
+            summary: title,
+            body: format!("{offset} min"),
+        });
+    }
+    for (id, name) in
+        collect_due_habit_reminders(habits, habit_logs, today_epoch_day, now_minutes, fired)
+    {
+        notifications.push(PendingNotification {
+            kind: NotificationKind::Habit(id),
+            summary: name,
+            body: "Tazk".to_string(),
+        });
+    }
+    notifications
+}
+
 /// Collects all due task and habit reminders as `(summary, body)` notifications.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn collect_due_notifications(
     tasks: &[Task],
     habits: &[Habit],
@@ -1627,16 +1731,70 @@ pub(crate) fn collect_due_notifications(
     now_minutes: i32,
     fired: &mut HashSet<ReminderKey>,
 ) -> Vec<(String, String)> {
-    let mut notifications = Vec::new();
-    for (_id, title, offset) in collect_due_reminders(tasks, today_epoch_day, now_minutes, fired) {
-        notifications.push((title, format!("{offset} min")));
-    }
-    for (_id, name) in
-        collect_due_habit_reminders(habits, habit_logs, today_epoch_day, now_minutes, fired)
-    {
-        notifications.push((name, "Tazk".to_string()));
-    }
-    notifications
+    collect_pending_notifications(
+        tasks,
+        habits,
+        habit_logs,
+        today_epoch_day,
+        now_minutes,
+        fired,
+    )
+    .into_iter()
+    .map(|n| (n.summary, n.body))
+    .collect()
+}
+
+fn spawn_action_notification(
+    item: PendingNotification,
+    sound_name: Option<&'static str>,
+    open_label: &'static str,
+    complete_label: &'static str,
+    snooze_label: &'static str,
+    mark_done_label: &'static str,
+    action_tx: Option<async_channel::Sender<crate::tray::TrayAction>>,
+) {
+    std::thread::spawn(move || {
+        let mut notification = notify_rust::Notification::new();
+        notification
+            .summary(&item.summary)
+            .body(&item.body)
+            .appname("Tazk");
+        if let Some(sound) = sound_name {
+            notification.sound_name(sound);
+        }
+        if action_tx.is_some() {
+            notification.action("default", open_label);
+            match item.kind {
+                NotificationKind::Task(_) => {
+                    notification.action("complete", complete_label);
+                    notification.action("snooze_10", snooze_label);
+                }
+                NotificationKind::Habit(_) => {
+                    notification.action("complete", mark_done_label);
+                }
+            }
+        }
+        if let Ok(handle) = notification.show() {
+            if let Some(tx) = action_tx {
+                let kind = item.kind;
+                handle.wait_for_action(|action| match (action, kind) {
+                    ("default", _) => {
+                        let _ = tx.try_send(crate::tray::TrayAction::Open);
+                    }
+                    ("complete", NotificationKind::Task(id)) => {
+                        let _ = tx.try_send(crate::tray::TrayAction::CompleteTask(id));
+                    }
+                    ("snooze_10", NotificationKind::Task(id)) => {
+                        let _ = tx.try_send(crate::tray::TrayAction::SnoozeTask(id, 10));
+                    }
+                    ("complete", NotificationKind::Habit(id)) => {
+                        let _ = tx.try_send(crate::tray::TrayAction::CompleteHabitToday(id));
+                    }
+                    _ => {}
+                });
+            }
+        }
+    });
 }
 
 fn spawn_tick_loop(cx: &mut Context<TazkApp>) -> GpuiTask<()> {

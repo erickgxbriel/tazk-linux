@@ -22,6 +22,9 @@ pub enum TrayAction {
     AddTask(String),
     ToggleFocusPause,
     StartPomodoro,
+    CompleteTask(i64),
+    SnoozeTask(i64, i32),
+    CompleteHabitToday(i64),
     Quit,
 }
 
@@ -33,6 +36,9 @@ pub enum TrayRoute {
     AddTaskSilently(String),
     ToggleFocusPause,
     ShowWindowAndStartPomodoro25,
+    CompleteTask(i64),
+    SnoozeTask(i64, i32),
+    CompleteHabitToday(i64),
     Quit,
 }
 
@@ -43,6 +49,9 @@ pub fn route_tray_action(action: TrayAction) -> TrayRoute {
         TrayAction::AddTask(title) => TrayRoute::AddTaskSilently(title),
         TrayAction::ToggleFocusPause => TrayRoute::ToggleFocusPause,
         TrayAction::StartPomodoro => TrayRoute::ShowWindowAndStartPomodoro25,
+        TrayAction::CompleteTask(id) => TrayRoute::CompleteTask(id),
+        TrayAction::SnoozeTask(id, mins) => TrayRoute::SnoozeTask(id, mins),
+        TrayAction::CompleteHabitToday(id) => TrayRoute::CompleteHabitToday(id),
         TrayAction::Quit => TrayRoute::Quit,
     }
 }
@@ -355,6 +364,24 @@ pub fn dispatch_tray_action(action: TrayAction, cx: &mut App) {
             ensure_main_window(cx);
             if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
                 app.update(cx, |app, cx| app.start_tray_pomodoro(cx));
+            }
+        }
+        TrayRoute::CompleteTask(task_id) => {
+            if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
+                app.update(cx, |app, cx| app.toggle_task_completed(task_id, true, cx));
+            }
+        }
+        TrayRoute::SnoozeTask(task_id, minutes) => {
+            if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
+                app.update(cx, |app, cx| app.snooze_task_minutes(task_id, minutes, cx));
+            }
+        }
+        TrayRoute::CompleteHabitToday(habit_id) => {
+            if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
+                let today = crate::domain::recurrence::today_epoch_day();
+                app.update(cx, |app, cx| {
+                    app.complete_habit_from_notification(habit_id, today, cx)
+                });
             }
         }
         TrayRoute::Quit => {

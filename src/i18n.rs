@@ -124,6 +124,9 @@ pub struct Strings {
     pub tray_resume: &'static str,
     pub tray_pomodoro: &'static str,
     pub tray_quit: &'static str,
+    pub notif_complete: &'static str,
+    pub notif_snooze_10m: &'static str,
+    pub notif_mark_done: &'static str,
     pub round_square: &'static str,
     pub round_subtle: &'static str,
     pub round_rounded: &'static str,
@@ -326,6 +329,9 @@ pub fn strings(lang: Language) -> Strings {
             tray_resume: "Retomar foco",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Sair",
+            notif_complete: "Concluir",
+            notif_snooze_10m: "Adiar 10 min",
+            notif_mark_done: "Marcar hoje",
             round_square: "Reto",
             round_subtle: "Sutil",
             round_rounded: "Arredondado",
@@ -539,6 +545,9 @@ pub fn strings(lang: Language) -> Strings {
             tray_resume: "Resume focus",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Quit",
+            notif_complete: "Complete",
+            notif_snooze_10m: "Snooze 10m",
+            notif_mark_done: "Mark done",
             round_square: "Square",
             round_subtle: "Subtle",
             round_rounded: "Rounded",
@@ -752,6 +761,9 @@ pub fn strings(lang: Language) -> Strings {
             tray_resume: "Reanudar enfoque",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Salir",
+            notif_complete: "Completar",
+            notif_snooze_10m: "Posponer 10 min",
+            notif_mark_done: "Marcar hoy",
             round_square: "Recto",
             round_subtle: "Sutil",
             round_rounded: "Redondeado",
@@ -871,6 +883,9 @@ mod tests {
             assert!(!s.tray_resume.is_empty());
             assert!(!s.tray_pomodoro.is_empty());
             assert!(!s.tray_quit.is_empty());
+            assert!(!s.notif_complete.is_empty());
+            assert!(!s.notif_snooze_10m.is_empty());
+            assert!(!s.notif_mark_done.is_empty());
             assert!(!s.round_square.is_empty());
             assert!(!s.round_subtle.is_empty());
             assert!(!s.round_rounded.is_empty());
