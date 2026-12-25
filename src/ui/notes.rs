@@ -65,6 +65,8 @@ pub fn render_notes(
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.notes_grid_layout = !this.notes_grid_layout;
+                            this.prefs.notes_grid_layout = this.notes_grid_layout;
+                            let _ = this.prefs.save();
                             cx.notify();
                         }))
                         .child(icon(

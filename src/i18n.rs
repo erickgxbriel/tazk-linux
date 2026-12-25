@@ -82,6 +82,8 @@ pub struct Strings {
     pub habit_freq_daily: &'static str,
     pub habit_freq_days: &'static str,
     pub habit_freq_x_week: &'static str,
+    pub habit_per_week_short: &'static str,
+    pub habit_per_week_long: &'static str,
     pub habit_streak_days: &'static str,
 
     pub search_title: &'static str,
@@ -167,6 +169,13 @@ pub struct Strings {
     pub syncthing_no_folder: &'static str,
     pub syncthing_folder_btn: &'static str,
     pub syncthing_sync_btn: &'static str,
+    pub status_exported: &'static str,
+    pub status_imported: &'static str,
+    pub status_syncthing_folder: &'static str,
+    pub status_syncthing_pick_first: &'static str,
+    pub status_synced: &'static str,
+    pub status_sync_error: &'static str,
+    pub status_autostart_error: &'static str,
     pub smart_list_edit: &'static str,
     pub picker_date_title: &'static str,
     pub picker_tomorrow: &'static str,
@@ -272,6 +281,8 @@ pub fn strings(lang: Language) -> Strings {
             habit_freq_daily: "Diário",
             habit_freq_days: "Dias específicos",
             habit_freq_x_week: "X por semana",
+            habit_per_week_short: "/ sem",
+            habit_per_week_long: "/ semana",
             habit_streak_days: "d sequência",
 
             search_title: "Busca Global",
@@ -356,6 +367,13 @@ pub fn strings(lang: Language) -> Strings {
             syncthing_no_folder: "Nenhuma pasta selecionada",
             syncthing_folder_btn: "Pasta",
             syncthing_sync_btn: "Sync",
+            status_exported: "Exportado para",
+            status_imported: "Importado de",
+            status_syncthing_folder: "Pasta Syncthing",
+            status_syncthing_pick_first: "Escolha uma pasta do Syncthing primeiro",
+            status_synced: "Sincronizado",
+            status_sync_error: "Erro no sync",
+            status_autostart_error: "Erro no autostart",
             smart_list_edit: "Editar lista",
             picker_date_title: "Data e hora",
             picker_tomorrow: "Amanhã",
@@ -473,6 +491,8 @@ pub fn strings(lang: Language) -> Strings {
             habit_freq_daily: "Daily",
             habit_freq_days: "Specific days",
             habit_freq_x_week: "X per week",
+            habit_per_week_short: "/ wk",
+            habit_per_week_long: "/ week",
             habit_streak_days: "d streak",
 
             search_title: "Global Search",
@@ -557,6 +577,13 @@ pub fn strings(lang: Language) -> Strings {
             syncthing_no_folder: "No folder selected",
             syncthing_folder_btn: "Folder",
             syncthing_sync_btn: "Sync",
+            status_exported: "Exported to",
+            status_imported: "Imported from",
+            status_syncthing_folder: "Syncthing folder",
+            status_syncthing_pick_first: "Choose a Syncthing folder first",
+            status_synced: "Synced",
+            status_sync_error: "Sync error",
+            status_autostart_error: "Autostart error",
             smart_list_edit: "Edit list",
             picker_date_title: "Date & time",
             picker_tomorrow: "Tomorrow",
@@ -674,6 +701,8 @@ pub fn strings(lang: Language) -> Strings {
             habit_freq_daily: "Diario",
             habit_freq_days: "Días específicos",
             habit_freq_x_week: "X por semana",
+            habit_per_week_short: "/ sem",
+            habit_per_week_long: "/ semana",
             habit_streak_days: "d racha",
 
             search_title: "Búsqueda Global",
@@ -758,6 +787,13 @@ pub fn strings(lang: Language) -> Strings {
             syncthing_no_folder: "Ninguna carpeta seleccionada",
             syncthing_folder_btn: "Carpeta",
             syncthing_sync_btn: "Sync",
+            status_exported: "Exportado a",
+            status_imported: "Importado desde",
+            status_syncthing_folder: "Carpeta Syncthing",
+            status_syncthing_pick_first: "Elige una carpeta de Syncthing primero",
+            status_synced: "Sincronizado",
+            status_sync_error: "Error de sync",
+            status_autostart_error: "Error de autostart",
             smart_list_edit: "Editar lista",
             picker_date_title: "Fecha y hora",
             picker_tomorrow: "Mañana",
@@ -815,6 +851,8 @@ mod tests {
             assert!(!s.settings_tray_section.is_empty());
             assert!(!s.settings_close_to_tray.is_empty());
             assert!(!s.settings_autostart.is_empty());
+            assert!(!s.habit_per_week_short.is_empty());
+            assert!(!s.habit_per_week_long.is_empty());
             assert!(!s.tray_open.is_empty());
             assert!(!s.tray_pomodoro.is_empty());
             assert!(!s.tray_quit.is_empty());
@@ -863,6 +901,13 @@ mod tests {
             assert!(!s.syncthing_no_folder.is_empty());
             assert!(!s.syncthing_folder_btn.is_empty());
             assert!(!s.syncthing_sync_btn.is_empty());
+            assert!(!s.status_exported.is_empty());
+            assert!(!s.status_imported.is_empty());
+            assert!(!s.status_syncthing_folder.is_empty());
+            assert!(!s.status_syncthing_pick_first.is_empty());
+            assert!(!s.status_synced.is_empty());
+            assert!(!s.status_sync_error.is_empty());
+            assert!(!s.status_autostart_error.is_empty());
             assert!(!s.smart_list_edit.is_empty());
             assert!(!s.focus_break_short.is_empty());
             assert!(!s.shortcuts_title.is_empty());

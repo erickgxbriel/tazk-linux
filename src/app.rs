@@ -219,6 +219,10 @@ impl TazkApp {
 
         let tick_task = spawn_tick_loop(cx);
 
+        let calendar_month_mode = prefs.calendar_month_mode;
+        let habits_compact_mode = prefs.habits_compact_mode;
+        let notes_grid_layout = prefs.notes_grid_layout;
+
         Self {
             db,
             prefs,
@@ -246,9 +250,9 @@ impl TazkApp {
             note_active_line: 0,
             note_scroll_handle: gpui::ScrollHandle::new(),
             selected_calendar_day: today_epoch_day(),
-            calendar_month_mode: false,
-            habits_compact_mode: false,
-            notes_grid_layout: true,
+            calendar_month_mode,
+            habits_compact_mode,
+            notes_grid_layout,
             notes_show_trash: false,
             focus_engine: FocusTimerEngine::default(),
             search_query: String::new(),
@@ -1337,6 +1341,7 @@ impl TazkApp {
     }
 
     pub fn export_backup(&mut self, cx: &mut Context<Self>) {
+        let s = strings(self.prefs.language);
         if let Some(path) = rfd::FileDialog::new()
             .set_file_name("tazk_backup.json")
             .add_filter("JSON", &["json"])
@@ -1345,7 +1350,8 @@ impl TazkApp {
             if let Ok(snapshot) = self.db.export_snapshot() {
                 if let Ok(json) = backup::to_json(&snapshot) {
                     if std::fs::write(&path, json).is_ok() {
-                        self.status_message = Some(format!("Exported to {}", path.display()));
+                        self.status_message =
+                            Some(format!("{} {}", s.status_exported, path.display()));
                     }
                 }
             }
@@ -1354,6 +1360,7 @@ impl TazkApp {
     }
 
     pub fn import_backup(&mut self, cx: &mut Context<Self>) {
+        let s = strings(self.prefs.language);
         if let Some(path) = rfd::FileDialog::new()
             .add_filter("JSON", &["json"])
             .pick_file()
@@ -1362,7 +1369,8 @@ impl TazkApp {
                 if let Ok(snapshot) = backup::from_json(&raw) {
                     if self.db.import_snapshot(&snapshot).is_ok() {
                         self.reload_data();
-                        self.status_message = Some(format!("Imported from {}", path.display()));
+                        self.status_message =
+                            Some(format!("{} {}", s.status_imported, path.display()));
                     }
                 }
             }
@@ -1371,18 +1379,24 @@ impl TazkApp {
     }
 
     pub fn pick_syncthing_folder(&mut self, cx: &mut Context<Self>) {
+        let s = strings(self.prefs.language);
         if let Some(folder) = rfd::FileDialog::new().pick_folder() {
             self.prefs.syncthing_dir = folder.display().to_string();
             let _ = self.prefs.save();
-            self.status_message = Some(format!("Syncthing folder: {}", folder.display()));
+            self.status_message = Some(format!(
+                "{}: {}",
+                s.status_syncthing_folder,
+                folder.display()
+            ));
             cx.notify();
         }
     }
 
     pub fn run_syncthing_sync(&mut self, cx: &mut Context<Self>) {
+        let s = strings(self.prefs.language);
         let dir = self.prefs.syncthing_dir.trim().to_string();
         if dir.is_empty() {
-            self.status_message = Some("Choose a Syncthing folder first".to_string());
+            self.status_message = Some(s.status_syncthing_pick_first.to_string());
             cx.notify();
             return;
         }
@@ -1395,13 +1409,13 @@ impl TazkApp {
                         self.reload_data();
                     }
                     self.status_message = Some(format!(
-                        "Synced ({} peer file(s)) → {}",
-                        peers,
+                        "{} ({peers}) → {}",
+                        s.status_synced,
                         crate::data::sync::LINUX_SYNC_FILE
                     ));
                 }
                 Err(err) => {
-                    self.status_message = Some(format!("Sync error: {err}"));
+                    self.status_message = Some(format!("{}: {err}", s.status_sync_error));
                 }
             }
         }

@@ -50,6 +50,8 @@ pub fn render_calendar(
                     cx,
                     cx.listener(|this, _, _, cx| {
                         this.calendar_month_mode = false;
+                        this.prefs.calendar_month_mode = false;
+                        let _ = this.prefs.save();
                         cx.notify();
                     }),
                 ))
@@ -60,6 +62,8 @@ pub fn render_calendar(
                     cx,
                     cx.listener(|this, _, _, cx| {
                         this.calendar_month_mode = true;
+                        this.prefs.calendar_month_mode = true;
+                        let _ = this.prefs.save();
                         cx.notify();
                     }),
                 )),
@@ -371,10 +375,17 @@ fn render_month_grid(
     let start_offset = first.weekday().num_days_from_sunday() as i64;
     let grid_start = date_to_epoch_day(first) - start_offset;
 
+    let s = strings(app.prefs.language);
     let mut rows = glass_card(cx).gap(px(6.));
-    let labels = ["S", "M", "T", "W", "T", "F", "S"];
+    // Grid starts on Sunday (`num_days_from_sunday()`), so rotate Mon..Sun names.
     let mut head = div().flex().gap(px(6.));
-    for l in labels {
+    for wd_idx in [6, 0, 1, 2, 3, 4, 5] {
+        let label = s
+            .weekday_short_names
+            .get(wd_idx)
+            .and_then(|name| name.chars().next())
+            .map(|c| c.to_uppercase().to_string())
+            .unwrap_or_default();
         head = head.child(
             div()
                 .flex_1()
@@ -382,7 +393,7 @@ fn render_month_grid(
                 .justify_center()
                 .text_size(theme.metrics.text_xs)
                 .text_color(theme.muted_foreground)
-                .child(l),
+                .child(label),
         );
     }
     rows = rows.child(head);

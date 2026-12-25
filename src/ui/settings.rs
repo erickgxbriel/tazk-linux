@@ -238,7 +238,8 @@ pub fn render_settings_overlay(
             cx.listener(|this, _, _, cx| {
                 let next = !crate::autostart::is_enabled();
                 if let Err(err) = crate::autostart::set_enabled(next) {
-                    this.status_message = Some(format!("Autostart error: {err}"));
+                    let msg = strings(this.prefs.language).status_autostart_error;
+                    this.status_message = Some(format!("{msg}: {err}"));
                 }
                 cx.notify();
             }),

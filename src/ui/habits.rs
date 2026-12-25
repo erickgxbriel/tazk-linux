@@ -47,6 +47,8 @@ pub fn render_habits(
                     cx,
                     cx.listener(|this, _, _, cx| {
                         this.habits_compact_mode = !this.habits_compact_mode;
+                        this.prefs.habits_compact_mode = this.habits_compact_mode;
+                        let _ = this.prefs.save();
                         cx.notify();
                     }),
                 ))
@@ -98,6 +100,17 @@ pub fn render_habits(
             if group.is_empty() {
                 continue;
             }
+            let total_in_sec = group.len();
+            let done_in_sec = group
+                .iter()
+                .filter(|h| {
+                    let target = h.daily_target_count.max(1);
+                    app.habit_logs
+                        .iter()
+                        .find(|l| l.habit_id == h.id && l.epoch_day == today)
+                        .is_some_and(|l| l.progress_count >= target)
+                })
+                .count();
             let mut sec_col = div()
                 .w_full()
                 .flex()
@@ -105,10 +118,21 @@ pub fn render_habits(
                 .gap(theme.metrics.gap_xs)
                 .child(
                     div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
                         .text_size(theme.metrics.text_xs)
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme.muted_foreground)
-                        .child(sec_label),
+                        .child(div().text_color(theme.muted_foreground).child(sec_label))
+                        .child(
+                            div()
+                                .text_color(if done_in_sec == total_in_sec {
+                                    theme.status_success.opacity(0.85)
+                                } else {
+                                    theme.muted_foreground.opacity(0.7)
+                                })
+                                .child(format!("{done_in_sec}/{total_in_sec}")),
+                        ),
                 );
 
             for habit in group {
@@ -136,26 +160,85 @@ pub fn render_habits(
                     theme.muted_foreground
                 };
 
+                let mut compact_week_row = div().flex().items_center().gap(px(4.));
+                for offset in (0..7).rev() {
+                    let d = today - offset;
+                    let is_today = offset == 0;
+                    let completed = completed_days.contains(&d);
+                    let wd_idx = epoch_day_to_date(d).weekday().num_days_from_monday() as usize;
+                    let wd_letter = s
+                        .weekday_short_names
+                        .get(wd_idx)
+                        .and_then(|name| name.chars().next())
+                        .map(|c| c.to_uppercase().to_string())
+                        .unwrap_or_default();
+                    compact_week_row = compact_week_row.child(
+                        div()
+                            .id(("hweek-c", (hid as usize) * 10 + offset as usize))
+                            .w(px(22.))
+                            .h(px(22.))
+                            .rounded(px(6.))
+                            .border_1()
+                            .border_color(if completed {
+                                theme.status_success.opacity(0.65)
+                            } else if is_today {
+                                theme.foreground.opacity(0.45)
+                            } else {
+                                theme.border
+                            })
+                            .bg(if completed {
+                                theme.status_success.opacity(0.24)
+                            } else {
+                                gpui::rgba(0xffffff08).into()
+                            })
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_size(px(10.))
+                            .font_weight(if is_today || completed {
+                                FontWeight::BOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
+                            .text_color(if completed {
+                                theme.status_success
+                            } else if is_today {
+                                theme.foreground
+                            } else {
+                                theme.muted_foreground.opacity(0.85)
+                            })
+                            .cursor_pointer()
+                            .hover(move |st| st.bg(theme.secondary_hover))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.toggle_habit_today(hid, d, cx);
+                            }))
+                            .child(wd_letter),
+                    );
+                }
+
                 let mut meta = div()
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .gap(theme.metrics.gap_xs);
                 if app.habits_compact_mode {
-                    meta = meta.child(badge(
-                        format!("{streak}d"),
-                        if streak > 0 {
-                            theme.status_warning
-                        } else {
-                            theme.muted_foreground
-                        },
-                        cx,
-                    ));
+                    if let (Some(h), Some(m)) = (habit.reminder_hour, habit.reminder_minute) {
+                        meta = meta.child(badge(format!("{h:02}:{m:02}"), theme.status_info, cx));
+                    }
+                    if let Some(goal) = habit.goal_days {
+                        let start = habit.start_epoch_day.unwrap_or(today);
+                        let elapsed = (today - start + 1).clamp(1, goal as i64);
+                        meta =
+                            meta.child(badge(format!("{elapsed}/{goal}d"), theme.status_info, cx));
+                    }
                 } else {
                     let freq_label = match habit.frequency_type {
                         HabitFrequencyType::Daily => s.habit_freq_daily.to_string(),
                         HabitFrequencyType::SpecificDays => s.habit_freq_days.to_string(),
-                        HabitFrequencyType::XPerWeek => format!("{}x / sem", habit.target_per_week),
+                        HabitFrequencyType::XPerWeek => {
+                            format!("{}x {}", habit.target_per_week, s.habit_per_week_short)
+                        }
                     };
                     meta = meta.child(badge(freq_label, theme.muted_foreground, cx));
                     meta = meta.child(badge(
@@ -188,15 +271,13 @@ pub fn render_habits(
                         let d = today - offset;
                         let is_today = offset == 0;
                         let completed = completed_days.contains(&d);
-                        let wd = match epoch_day_to_date(d).weekday() {
-                            chrono::Weekday::Mon => "M",
-                            chrono::Weekday::Tue => "T",
-                            chrono::Weekday::Wed => "W",
-                            chrono::Weekday::Thu => "T",
-                            chrono::Weekday::Fri => "F",
-                            chrono::Weekday::Sat => "S",
-                            chrono::Weekday::Sun => "S",
-                        };
+                        let wd_idx = epoch_day_to_date(d).weekday().num_days_from_monday() as usize;
+                        let wd = s
+                            .weekday_short_names
+                            .get(wd_idx)
+                            .and_then(|name| name.chars().next())
+                            .map(|c| c.to_uppercase().to_string())
+                            .unwrap_or_default();
                         week_row = week_row.child(
                             div()
                                 .id(("hweek", (hid as usize) * 10 + offset as usize))
@@ -394,6 +475,8 @@ pub fn render_habits(
                             .child(
                                 div()
                                     .flex()
+                                    .flex_1()
+                                    .min_w_0()
                                     .items_center()
                                     .gap(theme.metrics.gap_md)
                                     .child(
@@ -401,6 +484,7 @@ pub fn render_habits(
                                             .id(("habit-check", hid as usize))
                                             .w(px(24.))
                                             .h(px(24.))
+                                            .flex_shrink_0()
                                             .rounded(px(999.))
                                             .border_1()
                                             .border_color(if done_today {
@@ -441,7 +525,29 @@ pub fn render_habits(
                                                 ))
                                             }),
                                     )
-                                    .child(
+                                    .child(if app.habits_compact_mode {
+                                        div()
+                                            .flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .items_center()
+                                            .gap(theme.metrics.gap_sm)
+                                            .child(
+                                                div()
+                                                    .min_w_0()
+                                                    .overflow_hidden()
+                                                    .whitespace_nowrap()
+                                                    .text_size(theme.metrics.text_base)
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(if done_today {
+                                                        theme.muted_foreground
+                                                    } else {
+                                                        theme.foreground
+                                                    })
+                                                    .child(habit.name),
+                                            )
+                                            .child(meta)
+                                    } else {
                                         div()
                                             .flex()
                                             .flex_col()
@@ -450,16 +556,44 @@ pub fn render_habits(
                                                 div()
                                                     .text_size(theme.metrics.text_base)
                                                     .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(if done_today {
+                                                        theme.muted_foreground
+                                                    } else {
+                                                        theme.foreground
+                                                    })
                                                     .child(habit.name),
                                             )
-                                            .child(meta),
-                                    ),
+                                            .child(meta)
+                                    }),
                             )
                             .child(
                                 div()
                                     .flex()
+                                    .flex_shrink_0()
                                     .items_center()
-                                    .gap(px(6.))
+                                    .gap(px(10.))
+                                    .when(app.habits_compact_mode, |this| {
+                                        this.child(compact_week_row)
+                                            .child(
+                                                div()
+                                                    .w(px(36.))
+                                                    .flex()
+                                                    .justify_end()
+                                                    .text_size(theme.metrics.text_xs)
+                                                    .font_weight(FontWeight::MEDIUM)
+                                                    .text_color(rate_color)
+                                                    .child(format!("{rate_30}%")),
+                                            )
+                                            .child(badge(
+                                                format!("{streak}d"),
+                                                if streak > 0 {
+                                                    theme.status_warning
+                                                } else {
+                                                    theme.muted_foreground
+                                                },
+                                                cx,
+                                            ))
+                                    })
                                     .child(right_controls)
                                     .child(
                                         div()
@@ -727,14 +861,19 @@ pub fn render_habit_editor(
             }),
         ));
 
-    let day_labels = ["S", "M", "T", "W", "T", "F", "S"];
+    // Monday-first (0 = Mon .. 6 = Sun) to match `is_scheduled_on` in domain/streaks.rs.
     let mut days_row = div().flex().gap(theme.metrics.gap_xs);
-    for (idx, lbl) in day_labels.iter().enumerate() {
+    for (idx, lbl) in s.weekday_short_names.iter().enumerate() {
         let bit = 1 << idx;
         let selected = (draft.days_mask & bit) != 0;
+        let short = lbl
+            .chars()
+            .next()
+            .map(|c| c.to_uppercase().to_string())
+            .unwrap_or_default();
         days_row = days_row.child(icon_pill(
             ("hday", idx),
-            *lbl,
+            short,
             selected,
             cx,
             cx.listener(move |this, _, _, cx| {
@@ -803,7 +942,10 @@ pub fn render_habit_editor(
                             div()
                                 .text_size(theme.metrics.text_base)
                                 .font_weight(FontWeight::BOLD)
-                                .child(format!("{}x / semana", draft.target_per_week)),
+                                .child(format!(
+                                    "{}x {}",
+                                    draft.target_per_week, s.habit_per_week_long
+                                )),
                         )
                         .child(button(
                             "habit-tgt-inc",

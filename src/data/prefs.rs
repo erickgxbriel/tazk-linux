@@ -59,6 +59,12 @@ pub struct UserPrefs {
     pub syncthing_dir: String,
     #[serde(default)]
     pub close_to_tray: bool,
+    #[serde(default)]
+    pub habits_compact_mode: bool,
+    #[serde(default)]
+    pub calendar_month_mode: bool,
+    #[serde(default = "default_true")]
+    pub notes_grid_layout: bool,
 }
 
 impl Default for UserPrefs {
@@ -75,6 +81,9 @@ impl Default for UserPrefs {
             rounding: default_rounding(),
             syncthing_dir: String::new(),
             close_to_tray: false,
+            habits_compact_mode: false,
+            calendar_month_mode: false,
+            notes_grid_layout: true,
         }
     }
 }
