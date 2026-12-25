@@ -2,28 +2,30 @@ use gpui::prelude::*;
 use gpui::{div, px, AnyElement, Context, FontWeight, Window};
 
 use crate::app::TazkApp;
+use crate::i18n::strings;
 use crate::theme::ActiveTheme as _;
 use crate::ui::components::button::{button, ButtonVariant};
 use crate::ui::components::modal::modal_overlay;
 
 pub fn render_shortcuts_overlay(
-    _app: &TazkApp,
+    app: &TazkApp,
     _window: &mut Window,
     cx: &mut Context<TazkApp>,
 ) -> AnyElement {
     let theme = *cx.theme();
+    let s = strings(app.prefs.language);
 
     let rows = [
-        ("Ctrl + N", "New Task / Habit / Note"),
-        ("Ctrl + 1–5", "Switch Tabs"),
-        ("Ctrl + K", "Global Search"),
-        ("Ctrl + ,", "Settings"),
-        ("Ctrl + /", "Keyboard Shortcuts"),
-        ("Ctrl + S", "Save Active Editor"),
-        ("Ctrl + Z / Y", "Undo / Redo (Notes)"),
-        ("Ctrl + A / C / X", "Select / Copy / Cut (Notes)"),
-        ("Right Click / ⋯", "Item Context Menu"),
-        ("Escape", "Close Menu or Modal"),
+        ("Ctrl + N", s.shortcut_new_item),
+        ("Ctrl + 1–5", s.shortcut_switch_tabs),
+        ("Ctrl + K", s.shortcut_search),
+        ("Ctrl + ,", s.shortcut_settings),
+        ("Ctrl + /", s.shortcut_help),
+        ("Ctrl + S", s.shortcut_save),
+        ("Ctrl + Z / Y", s.shortcut_undo_redo),
+        ("Ctrl + A / C / X", s.shortcut_clipboard),
+        ("Right Click / ⋯", s.shortcut_context_menu),
+        ("Escape", s.shortcut_escape),
     ];
 
     let mut list = div().flex().flex_col().gap(px(6.));
@@ -72,7 +74,7 @@ pub fn render_shortcuts_overlay(
                     div()
                         .text_size(theme.metrics.text_xl)
                         .font_weight(FontWeight::BOLD)
-                        .child("Shortcuts"),
+                        .child(s.shortcuts_title),
                 )
                 .child(button(
                     "btn-close-shortcuts",

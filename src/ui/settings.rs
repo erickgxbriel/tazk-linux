@@ -229,6 +229,20 @@ pub fn render_settings_overlay(
                 cx.notify();
             }),
         ))
+        .child(toggle_row(
+            "toggle-autostart",
+            s.settings_autostart,
+            crate::autostart::is_enabled(),
+            false,
+            cx,
+            cx.listener(|this, _, _, cx| {
+                let next = !crate::autostart::is_enabled();
+                if let Err(err) = crate::autostart::set_enabled(next) {
+                    this.status_message = Some(format!("Autostart error: {err}"));
+                }
+                cx.notify();
+            }),
+        ))
         // Focus Preferences
         .child(section_title(s.settings_focus_section, cx))
         .child(

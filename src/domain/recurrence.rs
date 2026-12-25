@@ -1,10 +1,14 @@
 use crate::model::TaskRecurrenceRule;
 use chrono::{Datelike, Days, Months, NaiveDate, TimeDelta, Weekday};
 
+const UNIX_EPOCH: NaiveDate = match NaiveDate::from_ymd_opt(1970, 1, 1) {
+    Some(date) => date,
+    None => unreachable!(),
+};
+
 pub fn epoch_day_to_date(epoch_day: i64) -> NaiveDate {
-    let unix_epoch = NaiveDate::from_ymd_opt(1970, 1, 1).expect("valid epoch");
     TimeDelta::try_days(epoch_day)
-        .and_then(|delta| unix_epoch.checked_add_signed(delta))
+        .and_then(|delta| UNIX_EPOCH.checked_add_signed(delta))
         .unwrap_or(if epoch_day < 0 {
             NaiveDate::MIN
         } else {
@@ -13,8 +17,7 @@ pub fn epoch_day_to_date(epoch_day: i64) -> NaiveDate {
 }
 
 pub fn date_to_epoch_day(date: NaiveDate) -> i64 {
-    let unix_epoch = NaiveDate::from_ymd_opt(1970, 1, 1).expect("valid epoch");
-    (date - unix_epoch).num_days()
+    (date - UNIX_EPOCH).num_days()
 }
 
 pub fn today_epoch_day() -> i64 {

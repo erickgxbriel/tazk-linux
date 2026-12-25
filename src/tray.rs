@@ -61,6 +61,7 @@ pub fn close_to_tray_enabled() -> bool {
 /// Global runtime bridge between the background tray service and the GPUI app.
 pub struct TrayRuntime {
     pub tray: TrayHandle,
+    pub action_tx: async_channel::Sender<TrayAction>,
     pub app: Entity<TazkApp>,
     pub window: Option<AnyWindowHandle>,
 }
@@ -179,8 +180,7 @@ impl TrayHandle {
 
 /// Spawns the StatusNotifierItem service on its own thread/runtime.
 /// Falls back gracefully (no tray, no panic) when D-Bus or the watcher is unavailable.
-pub fn spawn_tray(language: Language) -> (TrayHandle, async_channel::Receiver<TrayAction>) {
-    let (tx, rx) = async_channel::unbounded();
+pub fn spawn_tray(language: Language, tx: async_channel::Sender<TrayAction>) -> TrayHandle {
     let tray = TazkTray { tx, language };
     let handle = match tray.assume_sni_available(true).spawn() {
         Ok(handle) => Some(handle),
@@ -189,7 +189,11 @@ pub fn spawn_tray(language: Language) -> (TrayHandle, async_channel::Receiver<Tr
             None
         }
     };
-    (TrayHandle { handle }, rx)
+    TrayHandle { handle }
+}
+
+pub fn action_sender(cx: &App) -> Option<async_channel::Sender<TrayAction>> {
+    cx.try_global::<TrayRuntime>().map(|r| r.action_tx.clone())
 }
 
 /// Registers close-to-tray interception and tracks the live window handle for reopening.

@@ -11,7 +11,9 @@ use crate::data::prefs::{FocusAlertMode, Language, UserPrefs};
 use crate::domain::focus_engine::{FocusAlertEvent, FocusTimerEngine};
 use crate::domain::markdown::toggle_checklist_line;
 use crate::domain::recurrence::{next_due_epoch_day, today_epoch_day};
-use crate::domain::reminders::{collect_due_habit_reminders, collect_due_reminders, ReminderKey};
+use crate::domain::reminders::{
+    collect_due_habit_reminders, collect_due_reminders, prune_old_reminders, ReminderKey,
+};
 use crate::i18n::strings;
 use crate::model::{
     FocusMode, FocusSession, Habit, HabitFrequencyType, HabitLog, HabitSection, Note, SmartFilter,
@@ -173,6 +175,8 @@ pub struct TazkApp {
     pub search_query: String,
     pub status_message: Option<String>,
     pub fired_reminders: HashSet<ReminderKey>,
+    syncthing_last_sig: Option<u64>,
+    syncthing_last_check: Option<std::time::Instant>,
 
     // Focus handles
     pub root_focus: FocusHandle,
@@ -213,15 +217,7 @@ impl TazkApp {
 
         let root_focus = cx.focus_handle();
 
-        let tick_task = cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_secs(1)).await;
-            let keep_going = this.update(cx, |app, cx| {
-                app.on_tick(cx);
-            });
-            if keep_going.is_err() {
-                break;
-            }
-        });
+        let tick_task = spawn_tick_loop(cx);
 
         Self {
             db,
@@ -258,6 +254,8 @@ impl TazkApp {
             search_query: String::new(),
             status_message: None,
             fired_reminders: HashSet::new(),
+            syncthing_last_sig: None,
+            syncthing_last_check: None,
             root_focus,
             task_title_focus: cx.focus_handle(),
             task_notes_focus: cx.focus_handle(),
@@ -667,20 +665,50 @@ impl TazkApp {
     pub fn on_tick(&mut self, cx: &mut Context<Self>) {
         let mut changed = false;
 
-        // Check local task reminders once per minute window (deduped in memory)
+        // Check local task and habit reminders (with catch-up window and daily pruning)
+        let today = today_epoch_day();
+        prune_old_reminders(&mut self.fired_reminders, today);
         let now_minutes = current_minutes_of_day(Local::now());
+        let open_label = strings(self.prefs.language).tray_open;
+        let open_tx = crate::tray::action_sender(cx);
         for (summary, body) in collect_due_notifications(
             &self.tasks,
             &self.habits,
-            today_epoch_day(),
+            &self.habit_logs,
+            today,
             now_minutes,
             &mut self.fired_reminders,
         ) {
-            let _ = notify_rust::Notification::new()
-                .summary(&summary)
-                .body(&body)
-                .appname("Tazk")
-                .show();
+            spawn_clickable_notification(summary, body, None, open_label, open_tx.clone());
+        }
+
+        // Lightweight Syncthing watcher: check peer file signature every 15s
+        if !self.prefs.syncthing_dir.trim().is_empty() {
+            let should_check = self
+                .syncthing_last_check
+                .is_none_or(|t| t.elapsed() >= Duration::from_secs(15));
+            if should_check {
+                self.syncthing_last_check = Some(std::time::Instant::now());
+                let dir = self.prefs.syncthing_dir.trim().to_string();
+                let sig = crate::data::sync::folder_peer_signature(std::path::Path::new(&dir));
+                if let Some(sig) = sig {
+                    if self.syncthing_last_sig != Some(sig) {
+                        self.syncthing_last_sig = Some(sig);
+                        if let Ok(local) = self.db.export_snapshot() {
+                            if let Ok((merged, peers)) = crate::data::sync::sync_with_folder(
+                                std::path::Path::new(&dir),
+                                &local,
+                            ) {
+                                if peers > 0 {
+                                    let _ = self.db.import_snapshot(&merged);
+                                    self.reload_data();
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if self.focus_engine.is_ticking() {
@@ -700,7 +728,7 @@ impl TazkApp {
                 self.reload_data();
             }
             if let Some(ev) = alert {
-                self.send_focus_notification(ev);
+                self.send_focus_notification(ev, cx);
             }
             changed = true;
         }
@@ -710,7 +738,7 @@ impl TazkApp {
         }
     }
 
-    fn send_focus_notification(&self, ev: FocusAlertEvent) {
+    fn send_focus_notification(&self, ev: FocusAlertEvent, cx: &gpui::App) {
         if self.prefs.focus_alert_mode == FocusAlertMode::Silent {
             return;
         }
@@ -721,15 +749,25 @@ impl TazkApp {
                 break_minutes,
             } => (
                 s.focus_done_title,
-                format!("{focus_minutes} min · {break_minutes} min break"),
+                format!(
+                    "{focus_minutes} min · {break_minutes} {}",
+                    s.focus_break_short
+                ),
             ),
             FocusAlertEvent::BreakDone => (s.break_done_title, s.focus_ready.to_string()),
         };
-        let _ = notify_rust::Notification::new()
-            .summary(summary)
-            .body(&body)
-            .appname("Tazk")
-            .show();
+        let sound =
+            (self.prefs.focus_alert_mode == FocusAlertMode::SoundAndNotify).then_some("complete");
+        if sound.is_some() {
+            play_focus_complete_sound();
+        }
+        spawn_clickable_notification(
+            summary.to_string(),
+            body,
+            sound,
+            s.tray_open,
+            crate::tray::action_sender(cx),
+        );
     }
 
     pub fn focus_set_mode(&mut self, mode: FocusMode, cx: &mut Context<Self>) {
@@ -742,9 +780,20 @@ impl TazkApp {
         cx.notify();
     }
 
+    pub fn next_tick_interval(&self) -> Duration {
+        if self.focus_engine.is_ticking() {
+            Duration::from_secs(1)
+        } else {
+            Duration::from_secs(15)
+        }
+    }
+
     pub fn focus_toggle_play(&mut self, cx: &mut Context<Self>) {
         self.focus_engine
             .toggle_play_pause(Utc::now().timestamp_millis());
+        if self.focus_engine.is_ticking() {
+            self._tick_task = spawn_tick_loop(cx);
+        }
         cx.notify();
     }
 
@@ -1277,6 +1326,7 @@ impl TazkApp {
         self.context_menu = None;
         self.view_generation = self.view_generation.wrapping_add(1);
         crate::tray::start_pomodoro_25(&mut self.focus_engine, Utc::now().timestamp_millis());
+        self._tick_task = spawn_tick_loop(cx);
         cx.notify();
     }
 
@@ -1500,6 +1550,7 @@ pub(crate) fn current_minutes_of_day(now: chrono::DateTime<Local>) -> i32 {
 pub(crate) fn collect_due_notifications(
     tasks: &[Task],
     habits: &[Habit],
+    habit_logs: &[HabitLog],
     today_epoch_day: i64,
     now_minutes: i32,
     fired: &mut HashSet<ReminderKey>,
@@ -1508,10 +1559,73 @@ pub(crate) fn collect_due_notifications(
     for (_id, title, offset) in collect_due_reminders(tasks, today_epoch_day, now_minutes, fired) {
         notifications.push((title, format!("{offset} min")));
     }
-    for (_id, name) in collect_due_habit_reminders(habits, today_epoch_day, now_minutes, fired) {
+    for (_id, name) in
+        collect_due_habit_reminders(habits, habit_logs, today_epoch_day, now_minutes, fired)
+    {
         notifications.push((name, "Tazk".to_string()));
     }
     notifications
+}
+
+fn spawn_tick_loop(cx: &mut Context<TazkApp>) -> GpuiTask<()> {
+    cx.spawn(async move |this, cx| loop {
+        let interval = this
+            .read_with(cx, |app, _| app.next_tick_interval())
+            .unwrap_or_else(|_| Duration::from_secs(15));
+        cx.background_executor().timer(interval).await;
+        let keep_going = this.update(cx, |app, cx| {
+            app.on_tick(cx);
+        });
+        if keep_going.is_err() {
+            break;
+        }
+    })
+}
+
+fn spawn_clickable_notification(
+    summary: String,
+    body: String,
+    sound_name: Option<&'static str>,
+    open_label: &'static str,
+    action_tx: Option<async_channel::Sender<crate::tray::TrayAction>>,
+) {
+    std::thread::spawn(move || {
+        let mut notification = notify_rust::Notification::new();
+        notification.summary(&summary).body(&body).appname("Tazk");
+        if let Some(sound) = sound_name {
+            notification.sound_name(sound);
+        }
+        if action_tx.is_some() {
+            notification.action("default", open_label);
+        }
+        if let Ok(handle) = notification.show() {
+            if let Some(tx) = action_tx {
+                handle.wait_for_action(|action| {
+                    if action == "default" {
+                        let _ = tx.try_send(crate::tray::TrayAction::Open);
+                    }
+                });
+            }
+        }
+    });
+}
+
+fn play_focus_complete_sound() {
+    std::thread::spawn(|| {
+        let canberra = std::process::Command::new("canberra-gtk-play")
+            .args(["-i", "complete"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+        if matches!(canberra, Ok(status) if status.success()) {
+            return;
+        }
+        let _ = std::process::Command::new("paplay")
+            .arg("/usr/share/sounds/freedesktop/stereo/complete.oga")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    });
 }
 
 /// Opens the main Tazk window bound to the existing app entity.

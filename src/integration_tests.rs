@@ -210,15 +210,18 @@ fn habit_progress_and_reminder_keys_do_not_collide_with_tasks() {
     let habits = db.get_all_habits().expect("habits");
     let mut fired: HashSet<ReminderKey> = HashSet::new();
 
-    // 09:30 = 570 minutes
+    // 09:30 = 570 minutes; pass empty logs so the uncompleted habit fires its reminder
     let due_tasks = collect_due_reminders(&tasks, 20_000, 570, &mut fired);
-    let due_habits = collect_due_habit_reminders(&habits, 20_000, 570, &mut fired);
+    let due_habits = collect_due_habit_reminders(&habits, &[], 20_000, 570, &mut fired);
     assert!(!due_tasks.is_empty());
     assert_eq!(due_habits.len(), 1);
     assert!(
-        collect_due_habit_reminders(&habits, 20_000, 570, &mut fired).is_empty(),
+        collect_due_habit_reminders(&habits, &[], 20_000, 570, &mut fired).is_empty(),
         "deduplicated on second tick"
     );
+    // Completed habit must not fire on the same day
+    let mut fired_done: HashSet<ReminderKey> = HashSet::new();
+    assert!(collect_due_habit_reminders(&habits, &logs, 20_000, 570, &mut fired_done).is_empty());
 }
 
 #[test]
@@ -388,6 +391,7 @@ fn background_reminder_poll_fires_task_and_habit_once() {
     let first = collect_due_notifications(
         std::slice::from_ref(&task),
         std::slice::from_ref(&habit),
+        &[],
         20_000,
         585,
         &mut fired,
@@ -400,7 +404,7 @@ fn background_reminder_poll_fires_task_and_habit_once() {
         .iter()
         .any(|(summary, body)| summary == "Lembrete hábito" && body == "Tazk"));
 
-    let second = collect_due_notifications(&[task], &[habit], 20_000, 585, &mut fired);
+    let second = collect_due_notifications(&[task], &[habit], &[], 20_000, 585, &mut fired);
     assert!(
         second.is_empty(),
         "already fired reminders must not fire twice"

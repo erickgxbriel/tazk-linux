@@ -1,8 +1,10 @@
 mod app;
+mod autostart;
 mod data;
 mod domain;
 mod i18n;
 mod icons;
+mod instance;
 #[cfg(test)]
 mod integration_tests;
 mod model;
@@ -18,6 +20,11 @@ use gpui::{App, AppContext as _, QuitMode};
 use theme::Theme;
 
 fn main() {
+    let (action_tx, action_rx) = async_channel::unbounded();
+    let Some(_instance_guard) = instance::acquire_or_notify(action_tx.clone()) else {
+        return;
+    };
+
     gpui_platform::application()
         .with_assets(icons::LucideAssets)
         .with_quit_mode(QuitMode::Explicit)
@@ -28,10 +35,11 @@ fn main() {
             let initial_theme = Theme::from_prefs(&prefs);
             cx.set_global(initial_theme);
 
-            let (tray_handle, tray_rx) = tray::spawn_tray(prefs.language);
+            let tray_handle = tray::spawn_tray(prefs.language, action_tx.clone());
             let app_entity = cx.new(|cx| TazkApp::new(prefs, cx));
             cx.set_global(tray::TrayRuntime {
                 tray: tray_handle,
+                action_tx,
                 app: app_entity.clone(),
                 window: None,
             });
@@ -55,7 +63,7 @@ fn main() {
             .detach();
 
             cx.spawn(async move |cx: &mut gpui::AsyncApp| {
-                while let Ok(action) = tray_rx.recv().await {
+                while let Ok(action) = action_rx.recv().await {
                     let quit = action == tray::TrayAction::Quit;
                     cx.update(|cx| tray::dispatch_tray_action(action, cx));
                     if quit {

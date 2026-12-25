@@ -115,6 +115,7 @@ pub struct Strings {
     pub settings_rounding: &'static str,
     pub settings_tray_section: &'static str,
     pub settings_close_to_tray: &'static str,
+    pub settings_autostart: &'static str,
     pub tray_open: &'static str,
     pub tray_pomodoro: &'static str,
     pub tray_quit: &'static str,
@@ -172,6 +173,18 @@ pub struct Strings {
     pub picker_next_monday: &'static str,
     pub picker_none: &'static str,
     pub picker_clear: &'static str,
+    pub focus_break_short: &'static str,
+    pub shortcuts_title: &'static str,
+    pub shortcut_new_item: &'static str,
+    pub shortcut_switch_tabs: &'static str,
+    pub shortcut_search: &'static str,
+    pub shortcut_settings: &'static str,
+    pub shortcut_help: &'static str,
+    pub shortcut_save: &'static str,
+    pub shortcut_undo_redo: &'static str,
+    pub shortcut_clipboard: &'static str,
+    pub shortcut_context_menu: &'static str,
+    pub shortcut_escape: &'static str,
     pub month_names: [&'static str; 12],
     pub month_short_names: [&'static str; 12],
     pub weekday_short_names: [&'static str; 7],
@@ -292,6 +305,7 @@ pub fn strings(lang: Language) -> Strings {
             settings_rounding: "Arredondamento",
             settings_tray_section: "Bandeja do sistema",
             settings_close_to_tray: "Fechar para a bandeja ao clicar em X",
+            settings_autostart: "Iniciar automaticamente com o sistema",
             tray_open: "Abrir",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Sair",
@@ -348,6 +362,18 @@ pub fn strings(lang: Language) -> Strings {
             picker_next_monday: "Próx. seg.",
             picker_none: "Nenhum",
             picker_clear: "Limpar",
+            focus_break_short: "min de pausa",
+            shortcuts_title: "Atalhos",
+            shortcut_new_item: "Nova tarefa / hábito / nota",
+            shortcut_switch_tabs: "Alternar abas",
+            shortcut_search: "Busca global",
+            shortcut_settings: "Configurações",
+            shortcut_help: "Atalhos de teclado",
+            shortcut_save: "Salvar editor ativo",
+            shortcut_undo_redo: "Desfazer / Refazer (Notas)",
+            shortcut_clipboard: "Selecionar / Copiar / Recortar (Notas)",
+            shortcut_context_menu: "Menu de contexto do item",
+            shortcut_escape: "Fechar menu ou modal",
             month_names: [
                 "Janeiro",
                 "Fevereiro",
@@ -480,6 +506,7 @@ pub fn strings(lang: Language) -> Strings {
             settings_rounding: "Corner rounding",
             settings_tray_section: "System tray",
             settings_close_to_tray: "Close to tray when clicking X",
+            settings_autostart: "Start automatically on login",
             tray_open: "Open",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Quit",
@@ -536,6 +563,18 @@ pub fn strings(lang: Language) -> Strings {
             picker_next_monday: "Next Mon",
             picker_none: "None",
             picker_clear: "Clear",
+            focus_break_short: "min break",
+            shortcuts_title: "Shortcuts",
+            shortcut_new_item: "New Task / Habit / Note",
+            shortcut_switch_tabs: "Switch Tabs",
+            shortcut_search: "Global Search",
+            shortcut_settings: "Settings",
+            shortcut_help: "Keyboard Shortcuts",
+            shortcut_save: "Save Active Editor",
+            shortcut_undo_redo: "Undo / Redo (Notes)",
+            shortcut_clipboard: "Select / Copy / Cut (Notes)",
+            shortcut_context_menu: "Item Context Menu",
+            shortcut_escape: "Close Menu or Modal",
             month_names: [
                 "January",
                 "February",
@@ -668,6 +707,7 @@ pub fn strings(lang: Language) -> Strings {
             settings_rounding: "Redondeo",
             settings_tray_section: "Bandeja del sistema",
             settings_close_to_tray: "Cerrar a la bandeja al hacer clic en X",
+            settings_autostart: "Iniciar automáticamente con el sistema",
             tray_open: "Abrir",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Salir",
@@ -724,6 +764,18 @@ pub fn strings(lang: Language) -> Strings {
             picker_next_monday: "Próx. lun.",
             picker_none: "Ninguno",
             picker_clear: "Limpiar",
+            focus_break_short: "min de descanso",
+            shortcuts_title: "Atajos",
+            shortcut_new_item: "Nueva tarea / hábito / nota",
+            shortcut_switch_tabs: "Cambiar pestañas",
+            shortcut_search: "Búsqueda global",
+            shortcut_settings: "Ajustes",
+            shortcut_help: "Atajos de teclado",
+            shortcut_save: "Guardar editor activo",
+            shortcut_undo_redo: "Deshacer / Rehacer (Notas)",
+            shortcut_clipboard: "Seleccionar / Copiar / Cortar (Notas)",
+            shortcut_context_menu: "Menú contextual del elemento",
+            shortcut_escape: "Cerrar menú o modal",
             month_names: [
                 "Enero",
                 "Febrero",
@@ -762,6 +814,7 @@ mod tests {
             assert!(!s.settings_rounding.is_empty());
             assert!(!s.settings_tray_section.is_empty());
             assert!(!s.settings_close_to_tray.is_empty());
+            assert!(!s.settings_autostart.is_empty());
             assert!(!s.tray_open.is_empty());
             assert!(!s.tray_pomodoro.is_empty());
             assert!(!s.tray_quit.is_empty());
@@ -811,6 +864,18 @@ mod tests {
             assert!(!s.syncthing_folder_btn.is_empty());
             assert!(!s.syncthing_sync_btn.is_empty());
             assert!(!s.smart_list_edit.is_empty());
+            assert!(!s.focus_break_short.is_empty());
+            assert!(!s.shortcuts_title.is_empty());
+            assert!(!s.shortcut_new_item.is_empty());
+            assert!(!s.shortcut_switch_tabs.is_empty());
+            assert!(!s.shortcut_search.is_empty());
+            assert!(!s.shortcut_settings.is_empty());
+            assert!(!s.shortcut_help.is_empty());
+            assert!(!s.shortcut_save.is_empty());
+            assert!(!s.shortcut_undo_redo.is_empty());
+            assert!(!s.shortcut_clipboard.is_empty());
+            assert!(!s.shortcut_context_menu.is_empty());
+            assert!(!s.shortcut_escape.is_empty());
         }
     }
 }

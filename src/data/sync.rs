@@ -403,6 +403,40 @@ pub fn sync_with_folder(
     Ok((merged, peers_merged))
 }
 
+/// Computes a lightweight signature over peer `tazk-*.json` files (excluding
+/// `tazk-linux.json`) so background polling can detect Syncthing updates without
+/// reading or parsing unchanged files.
+pub fn folder_peer_signature(dir: &Path) -> Option<u64> {
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+
+    let entries = fs::read_dir(dir).ok()?;
+    let mut items = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if !name.starts_with("tazk-") || !name.ends_with(".json") || name == LINUX_SYNC_FILE {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        items.push((name.to_string(), meta.len(), modified));
+    }
+    items.sort();
+    let mut hasher = DefaultHasher::new();
+    items.hash(&mut hasher);
+    Some(hasher.finish())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
