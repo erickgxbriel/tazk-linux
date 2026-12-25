@@ -1323,6 +1323,50 @@ impl TazkApp {
         cx.notify();
     }
 
+    pub fn open_new_task_from_external(&mut self, cx: &mut Context<Self>) {
+        self.active_tab = Tab::Tasks;
+        self.context_menu = None;
+        self.date_picker = None;
+        self.task_draft = TaskDraft::default();
+        self.overlay = Some(Overlay::TaskEditor);
+        self.view_generation = self.view_generation.wrapping_add(1);
+        cx.notify();
+    }
+
+    pub fn quick_add_task_title(&mut self, raw_title: &str, cx: &mut Context<Self>) {
+        let title = raw_title.trim();
+        if title.is_empty() {
+            return;
+        }
+        let now = Utc::now().timestamp_millis();
+        let task = Task {
+            id: 0,
+            title: title.to_string(),
+            notes: String::new(),
+            tags: String::new(),
+            is_alarm: false,
+            is_completed: false,
+            priority: TaskPriority::None,
+            due_date_epoch_day: None,
+            due_time_minutes: None,
+            duration_minutes: None,
+            reminder_offsets_minutes: String::new(),
+            estimated_pomodoros: None,
+            completed_pomodoros: 0,
+            recurrence_rule: TaskRecurrenceRule::None,
+            created_at_millis: now,
+            completed_at_millis: None,
+            sort_order: 0,
+            sync_id: String::new(),
+            updated_at_millis: now,
+            deleted_at_millis: None,
+        };
+        if self.db.save_task(&task).is_ok() {
+            self.reload_data();
+            cx.notify();
+        }
+    }
+
     /// Tray quick action: focus the Focus tab and start a 25-minute Pomodoro session.
     pub fn start_tray_pomodoro(&mut self, cx: &mut Context<Self>) {
         self.active_tab = Tab::Focus;

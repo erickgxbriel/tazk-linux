@@ -14,18 +14,22 @@ use crate::domain::focus_engine::{FocusPhase, FocusTimerEngine};
 use crate::i18n::strings;
 use crate::model::FocusMode;
 
-/// User-facing actions exposed by the StatusNotifierItem menu.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// User-facing actions exposed by the StatusNotifierItem menu, CLI IPC, and notifications.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrayAction {
     Open,
+    NewTask,
+    AddTask(String),
     StartPomodoro,
     Quit,
 }
 
 /// High-level routing decision for a tray action, kept pure so it can be tested headlessly.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrayRoute {
     ShowWindow,
+    ShowWindowAndNewTask,
+    AddTaskSilently(String),
     ShowWindowAndStartPomodoro25,
     Quit,
 }
@@ -33,6 +37,8 @@ pub enum TrayRoute {
 pub fn route_tray_action(action: TrayAction) -> TrayRoute {
     match action {
         TrayAction::Open => TrayRoute::ShowWindow,
+        TrayAction::NewTask => TrayRoute::ShowWindowAndNewTask,
+        TrayAction::AddTask(title) => TrayRoute::AddTaskSilently(title),
         TrayAction::StartPomodoro => TrayRoute::ShowWindowAndStartPomodoro25,
         TrayAction::Quit => TrayRoute::Quit,
     }
@@ -119,7 +125,7 @@ fn menu_item(label: &'static str, action: TrayAction) -> MenuItem<TazkTray> {
     MenuItem::Standard(StandardItem {
         label: label.to_string(),
         activate: Box::new(move |tray| {
-            let _ = tray.tx.try_send(action);
+            let _ = tray.tx.try_send(action.clone());
         }),
         ..Default::default()
     })
@@ -243,6 +249,17 @@ pub fn dispatch_tray_action(action: TrayAction, cx: &mut App) {
     match route_tray_action(action) {
         TrayRoute::ShowWindow => {
             ensure_main_window(cx);
+        }
+        TrayRoute::ShowWindowAndNewTask => {
+            ensure_main_window(cx);
+            if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
+                app.update(cx, |app, cx| app.open_new_task_from_external(cx));
+            }
+        }
+        TrayRoute::AddTaskSilently(title) => {
+            if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
+                app.update(cx, |app, cx| app.quick_add_task_title(&title, cx));
+            }
         }
         TrayRoute::ShowWindowAndStartPomodoro25 => {
             ensure_main_window(cx);

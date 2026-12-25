@@ -20,10 +20,23 @@ use gpui::{App, AppContext as _, QuitMode};
 use theme::Theme;
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let command = instance::parse_cli_args(&args);
     let (action_tx, action_rx) = async_channel::unbounded();
-    let Some(_instance_guard) = instance::acquire_or_notify(action_tx.clone()) else {
+    let Some(_instance_guard) = instance::acquire_or_notify(action_tx.clone(), &command) else {
         return;
     };
+
+    // If this fresh launch received a CLI action, enqueue it after startup.
+    match command {
+        instance::CliCommand::NewTask => {
+            let _ = action_tx.try_send(tray::TrayAction::NewTask);
+        }
+        instance::CliCommand::AddTask(title) => {
+            let _ = action_tx.try_send(tray::TrayAction::AddTask(title));
+        }
+        instance::CliCommand::Open => {}
+    }
 
     gpui_platform::application()
         .with_assets(icons::LucideAssets)
