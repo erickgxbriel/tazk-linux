@@ -1,0 +1,38 @@
+# Maintainer: Gabriel <https://github.com/erickgxbriel/tazk-linux>
+pkgname=tazk-linux
+pkgver=0.2.0beta
+pkgrel=1
+pkgdesc="Minimalist, offline-first task, notes, calendar, focus, and habit tracker for Linux"
+arch=('x86_64')
+url="https://github.com/erickgxbriel/tazk-linux"
+license=('GPL-3.0-or-later')
+depends=('alsa-lib' 'fontconfig' 'freetype2' 'gtk3' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland')
+makedepends=('cargo' 'git' 'pkgconf')
+optdepends=(
+  'libcanberra: sound alerts on Pomodoro completion'
+  'syncthing: offline multi-device sync with Tazk Android'
+)
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v0.2.0-beta.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/${pkgname}-0.2.0-beta"
+  export CARGO_TARGET_DIR=target
+  cargo build --release --locked
+}
+
+check() {
+  cd "${srcdir}/${pkgname}-0.2.0-beta"
+  cargo test --locked
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-0.2.0-beta"
+  install -Dm755 target/release/tazk "${pkgdir}/usr/bin/tazk"
+  install -Dm644 assets/tazk.desktop "${pkgdir}/usr/share/applications/tazk.desktop"
+  install -Dm644 assets/tazk-icon-64.png "${pkgdir}/usr/share/icons/hicolor/64x64/apps/tazk.png"
+  install -Dm644 assets/tazk-icon-128.png "${pkgdir}/usr/share/icons/hicolor/128x128/apps/tazk.png"
+  install -Dm644 assets/tazk.png "${pkgdir}/usr/share/icons/hicolor/256x256/apps/tazk.png"
+  install -Dm644 assets/tazk.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/tazk.svg"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

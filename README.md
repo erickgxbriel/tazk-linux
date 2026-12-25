@@ -48,11 +48,11 @@ cargo build --release
 
 ### Install locally for your user
 ```bash
-install -Dm755 target/release/tazk ~/.local/bin/tazk
-install -Dm644 assets/tazk.desktop ~/.local/share/applications/tazk.desktop
-install -Dm644 assets/tazk-icon-64.png ~/.local/share/icons/hicolor/64x64/apps/tazk.png
-install -Dm644 assets/tazk-icon-128.png ~/.local/share/icons/hicolor/128x128/apps/tazk.png
-install -Dm644 assets/tazk.png ~/.local/share/icons/hicolor/256x256/apps/tazk.png
+./packaging/install.sh
+```
+To uninstall:
+```bash
+./packaging/install.sh --uninstall
 ```
 
 ---
