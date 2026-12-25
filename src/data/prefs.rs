@@ -7,6 +7,21 @@ pub const MIN_WINDOW_OPACITY: f32 = 0.35;
 pub const MAX_WINDOW_OPACITY: f32 = 1.0;
 pub const DEFAULT_WINDOW_OPACITY: f32 = 0.95;
 
+pub const DEFAULT_WINDOW_WIDTH: f32 = 1140.0;
+pub const DEFAULT_WINDOW_HEIGHT: f32 = 740.0;
+pub const MIN_WINDOW_WIDTH: f32 = 820.0;
+pub const MIN_WINDOW_HEIGHT: f32 = 560.0;
+pub const MAX_WINDOW_WIDTH: f32 = 3840.0;
+pub const MAX_WINDOW_HEIGHT: f32 = 2160.0;
+
+fn default_window_width() -> f32 {
+    DEFAULT_WINDOW_WIDTH
+}
+
+fn default_window_height() -> f32 {
+    DEFAULT_WINDOW_HEIGHT
+}
+
 fn default_true() -> bool {
     true
 }
@@ -65,6 +80,10 @@ pub struct UserPrefs {
     pub calendar_month_mode: bool,
     #[serde(default = "default_true")]
     pub notes_grid_layout: bool,
+    #[serde(default = "default_window_width")]
+    pub window_width: f32,
+    #[serde(default = "default_window_height")]
+    pub window_height: f32,
 }
 
 impl Default for UserPrefs {
@@ -84,6 +103,8 @@ impl Default for UserPrefs {
             habits_compact_mode: false,
             calendar_month_mode: false,
             notes_grid_layout: true,
+            window_width: DEFAULT_WINDOW_WIDTH,
+            window_height: DEFAULT_WINDOW_HEIGHT,
         }
     }
 }
@@ -92,6 +113,14 @@ impl UserPrefs {
     pub fn clamped_opacity(&self) -> f32 {
         self.window_opacity
             .clamp(MIN_WINDOW_OPACITY, MAX_WINDOW_OPACITY)
+    }
+
+    pub fn clamped_window_size(&self) -> (f32, f32) {
+        (
+            self.window_width.clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_WIDTH),
+            self.window_height
+                .clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_HEIGHT),
+        )
     }
 
     pub fn config_path() -> PathBuf {
@@ -184,5 +213,27 @@ mod tests {
         };
         assert!((low.clamped_opacity() - MIN_WINDOW_OPACITY).abs() < f32::EPSILON);
         assert!((high.clamped_opacity() - MAX_WINDOW_OPACITY).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn clamps_window_size_bounds() {
+        let tiny = UserPrefs {
+            window_width: 200.0,
+            window_height: 150.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            tiny.clamped_window_size(),
+            (MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+        );
+        let huge = UserPrefs {
+            window_width: 9000.0,
+            window_height: 5000.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            huge.clamped_window_size(),
+            (MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT)
+        );
     }
 }

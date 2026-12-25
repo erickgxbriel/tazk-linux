@@ -99,6 +99,8 @@ pub struct Strings {
     pub stats_focus_week: &'static str,
     pub stats_focus_total: &'static str,
     pub stats_habits_today: &'static str,
+    pub stats_focus_last_7d: &'static str,
+    pub stats_habits_week_rate: &'static str,
 
     pub settings_name: &'static str,
     pub settings_language: &'static str,
@@ -308,6 +310,8 @@ pub fn strings(lang: Language) -> Strings {
             stats_focus_week: "Foco na semana",
             stats_focus_total: "Sessões completas",
             stats_habits_today: "Hábitos hoje",
+            stats_focus_last_7d: "Foco nos últimos 7 dias",
+            stats_habits_week_rate: "Hábitos na semana",
 
             settings_name: "Seu nome",
             settings_language: "Idioma",
@@ -528,6 +532,8 @@ pub fn strings(lang: Language) -> Strings {
             stats_focus_week: "Focus this week",
             stats_focus_total: "Completed sessions",
             stats_habits_today: "Habits today",
+            stats_focus_last_7d: "Focus (last 7 days)",
+            stats_habits_week_rate: "Weekly habits",
 
             settings_name: "Your name",
             settings_language: "Language",
@@ -748,6 +754,8 @@ pub fn strings(lang: Language) -> Strings {
             stats_focus_week: "Enfoque semana",
             stats_focus_total: "Sesiones completas",
             stats_habits_today: "Hábitos hoy",
+            stats_focus_last_7d: "Enfoque (últimos 7 días)",
+            stats_habits_week_rate: "Hábitos de la semana",
 
             settings_name: "Tu nombre",
             settings_language: "Idioma",
@@ -883,6 +891,8 @@ mod tests {
         for lang in [Language::PtBr, Language::En, Language::Es] {
             let s = strings(lang);
             assert!(!s.settings_appearance_section.is_empty());
+            assert!(!s.stats_focus_last_7d.is_empty());
+            assert!(!s.stats_habits_week_rate.is_empty());
             assert!(!s.settings_blur_surface.is_empty());
             assert!(!s.settings_blur_window.is_empty());
             assert!(!s.settings_blur_unsupported.is_empty());

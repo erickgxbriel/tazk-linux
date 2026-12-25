@@ -1493,6 +1493,15 @@ impl TazkApp {
         cx.notify();
     }
 
+    pub fn save_window_size(&mut self, width: f32, height: f32) {
+        self.prefs.window_width = width;
+        self.prefs.window_height = height;
+        let (w, h) = self.prefs.clamped_window_size();
+        self.prefs.window_width = w;
+        self.prefs.window_height = h;
+        let _ = self.prefs.save();
+    }
+
     pub fn set_alert_mode(&mut self, mode: FocusAlertMode, cx: &mut Context<Self>) {
         self.prefs.focus_alert_mode = mode;
         let _ = self.prefs.save();
@@ -1973,12 +1982,16 @@ fn play_focus_complete_sound() {
 /// Opens the main Tazk window bound to the existing app entity.
 pub fn open_main_window(cx: &mut gpui::App, app: gpui::Entity<TazkApp>) {
     let background = cx.theme().window_background();
-    let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(1140.), gpui::px(740.)), cx);
+    let (win_w, win_h) = app.read(cx).prefs.clamped_window_size();
+    let bounds = gpui::Bounds::centered(None, gpui::size(gpui::px(win_w), gpui::px(win_h)), cx);
     cx.open_window(
         gpui::WindowOptions {
             app_id: Some("tazk".into()),
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-            window_min_size: Some(gpui::size(gpui::px(820.), gpui::px(560.))),
+            window_min_size: Some(gpui::size(
+                gpui::px(crate::data::prefs::MIN_WINDOW_WIDTH),
+                gpui::px(crate::data::prefs::MIN_WINDOW_HEIGHT),
+            )),
             window_background: background,
             titlebar: Some(gpui::TitlebarOptions {
                 title: Some("Tazk".into()),

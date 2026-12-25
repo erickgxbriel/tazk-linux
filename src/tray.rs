@@ -296,7 +296,15 @@ pub fn register_window(window: &mut Window, cx: &mut App) {
     if cx.has_global::<TrayRuntime>() {
         cx.global_mut::<TrayRuntime>().window = Some(handle);
     }
-    window.on_window_should_close(&*cx, |_window, _cx| {
+    window.on_window_should_close(&*cx, |window, cx| {
+        let size = window.viewport_size();
+        let w = f32::from(size.width);
+        let h = f32::from(size.height);
+        if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
+            app.update(cx, |app, _| {
+                app.save_window_size(w, h);
+            });
+        }
         // Always return `true` so Wayland destroys the window asynchronously via
         // `callbacks.close` instead of synchronously inside `xdg_toplevel::Event::Close`.
         // Keeping the process alive when `close_to_tray` is true is handled by
