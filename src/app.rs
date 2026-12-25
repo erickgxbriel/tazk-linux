@@ -177,6 +177,7 @@ pub struct TazkApp {
     pub fired_reminders: HashSet<ReminderKey>,
     syncthing_last_sig: Option<u64>,
     syncthing_last_check: Option<std::time::Instant>,
+    last_tray_status: crate::tray::TrayStatus,
 
     // Focus handles
     pub root_focus: FocusHandle,
@@ -260,6 +261,7 @@ impl TazkApp {
             fired_reminders: HashSet::new(),
             syncthing_last_sig: None,
             syncthing_last_check: None,
+            last_tray_status: crate::tray::TrayStatus::default(),
             root_focus,
             task_title_focus: cx.focus_handle(),
             task_notes_focus: cx.focus_handle(),
@@ -734,11 +736,20 @@ impl TazkApp {
             if let Some(ev) = alert {
                 self.send_focus_notification(ev, cx);
             }
+            self.sync_tray_status(cx);
             changed = true;
         }
 
         if changed {
             cx.notify();
+        }
+    }
+
+    fn sync_tray_status(&mut self, cx: &gpui::App) {
+        let next = crate::tray::build_tray_status(&self.focus_engine, self.prefs.language);
+        if next != self.last_tray_status {
+            self.last_tray_status = next.clone();
+            crate::tray::update_tray_status(next, cx);
         }
     }
 
@@ -798,6 +809,7 @@ impl TazkApp {
         if self.focus_engine.is_ticking() {
             self._tick_task = spawn_tick_loop(cx);
         }
+        self.sync_tray_status(cx);
         cx.notify();
     }
 
@@ -809,6 +821,7 @@ impl TazkApp {
             let _ = self.db.save_focus_session(&session);
             self.reload_data();
         }
+        self.sync_tray_status(cx);
         cx.notify();
     }
 
@@ -1375,6 +1388,7 @@ impl TazkApp {
         self.view_generation = self.view_generation.wrapping_add(1);
         crate::tray::start_pomodoro_25(&mut self.focus_engine, Utc::now().timestamp_millis());
         self._tick_task = spawn_tick_loop(cx);
+        self.sync_tray_status(cx);
         cx.notify();
     }
 

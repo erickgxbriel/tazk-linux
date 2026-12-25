@@ -20,6 +20,7 @@ pub enum TrayAction {
     Open,
     NewTask,
     AddTask(String),
+    ToggleFocusPause,
     StartPomodoro,
     Quit,
 }
@@ -30,6 +31,7 @@ pub enum TrayRoute {
     ShowWindow,
     ShowWindowAndNewTask,
     AddTaskSilently(String),
+    ToggleFocusPause,
     ShowWindowAndStartPomodoro25,
     Quit,
 }
@@ -39,8 +41,47 @@ pub fn route_tray_action(action: TrayAction) -> TrayRoute {
         TrayAction::Open => TrayRoute::ShowWindow,
         TrayAction::NewTask => TrayRoute::ShowWindowAndNewTask,
         TrayAction::AddTask(title) => TrayRoute::AddTaskSilently(title),
+        TrayAction::ToggleFocusPause => TrayRoute::ToggleFocusPause,
         TrayAction::StartPomodoro => TrayRoute::ShowWindowAndStartPomodoro25,
         TrayAction::Quit => TrayRoute::Quit,
+    }
+}
+
+/// Dynamic focus status mirrored into the StatusNotifierItem tooltip and menu.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TrayStatus {
+    pub focus_label: Option<String>,
+    pub focus_can_pause: bool,
+    pub focus_is_running: bool,
+}
+
+pub fn build_tray_status(engine: &FocusTimerEngine, language: Language) -> TrayStatus {
+    let s = strings(language);
+    let secs = if engine.mode == FocusMode::Pomodoro {
+        engine.remaining_seconds.max(0)
+    } else {
+        engine.elapsed_focus_seconds.max(0)
+    };
+    let time = format!("{:02}:{:02}", secs / 60, secs % 60);
+    match engine.phase {
+        FocusPhase::FocusRunning => TrayStatus {
+            focus_label: Some(format!("{} · {time}", s.focus_running)),
+            focus_can_pause: true,
+            focus_is_running: true,
+        },
+        FocusPhase::BreakRunning => TrayStatus {
+            focus_label: Some(format!("{} · {time}", s.focus_break)),
+            focus_can_pause: true,
+            focus_is_running: true,
+        },
+        FocusPhase::FocusPaused | FocusPhase::BreakPaused => TrayStatus {
+            focus_label: Some(format!("{} · {time}", s.focus_paused)),
+            focus_can_pause: true,
+            focus_is_running: false,
+        },
+        FocusPhase::Idle | FocusPhase::FocusCompleted | FocusPhase::BreakCompleted => {
+            TrayStatus::default()
+        }
     }
 }
 
@@ -77,6 +118,7 @@ impl Global for TrayRuntime {}
 pub struct TazkTray {
     tx: async_channel::Sender<TrayAction>,
     language: Language,
+    status: TrayStatus,
 }
 
 impl Tray for TazkTray {
@@ -93,7 +135,10 @@ impl Tray for TazkTray {
     }
 
     fn title(&self) -> String {
-        "Tazk".to_string()
+        match &self.status.focus_label {
+            Some(label) => format!("Tazk · {label}"),
+            None => "Tazk".to_string(),
+        }
     }
 
     fn icon_name(&self) -> String {
@@ -112,12 +157,30 @@ impl Tray for TazkTray {
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let s = strings(self.language);
-        vec![
+        let mut items = vec![
             menu_item(s.tray_open, TrayAction::Open),
-            menu_item(s.tray_pomodoro, TrayAction::StartPomodoro),
+            menu_item(s.tray_new_task, TrayAction::NewTask),
             MenuItem::Separator,
-            menu_item(s.tray_quit, TrayAction::Quit),
-        ]
+        ];
+        if self.status.focus_can_pause {
+            if let Some(label) = &self.status.focus_label {
+                items.push(MenuItem::Standard(StandardItem {
+                    label: label.clone(),
+                    enabled: false,
+                    ..Default::default()
+                }));
+            }
+            let toggle_label = if self.status.focus_is_running {
+                s.tray_pause
+            } else {
+                s.tray_resume
+            };
+            items.push(menu_item(toggle_label, TrayAction::ToggleFocusPause));
+        }
+        items.push(menu_item(s.tray_pomodoro, TrayAction::StartPomodoro));
+        items.push(MenuItem::Separator);
+        items.push(menu_item(s.tray_quit, TrayAction::Quit));
+        items
     }
 }
 
@@ -177,6 +240,18 @@ impl TrayHandle {
         });
     }
 
+    /// Updates the dynamic focus status without blocking the GPUI render thread.
+    pub fn set_status(&self, status: TrayStatus) {
+        let Some(handle) = self.handle.clone() else {
+            return;
+        };
+        std::thread::spawn(move || {
+            let _ = handle.update(move |tray| {
+                tray.status = status;
+            });
+        });
+    }
+
     pub fn shutdown(&self) {
         if let Some(handle) = &self.handle {
             let _ = handle.shutdown();
@@ -187,7 +262,11 @@ impl TrayHandle {
 /// Spawns the StatusNotifierItem service on its own thread/runtime.
 /// Falls back gracefully (no tray, no panic) when D-Bus or the watcher is unavailable.
 pub fn spawn_tray(language: Language, tx: async_channel::Sender<TrayAction>) -> TrayHandle {
-    let tray = TazkTray { tx, language };
+    let tray = TazkTray {
+        tx,
+        language,
+        status: TrayStatus::default(),
+    };
     let handle = match tray.assume_sni_available(true).spawn() {
         Ok(handle) => Some(handle),
         Err(err) => {
@@ -245,6 +324,12 @@ pub fn update_tray_language(language: Language, cx: &App) {
     }
 }
 
+pub fn update_tray_status(status: TrayStatus, cx: &App) {
+    if let Some(runtime) = cx.try_global::<TrayRuntime>() {
+        runtime.tray.set_status(status);
+    }
+}
+
 pub fn dispatch_tray_action(action: TrayAction, cx: &mut App) {
     match route_tray_action(action) {
         TrayRoute::ShowWindow => {
@@ -259,6 +344,11 @@ pub fn dispatch_tray_action(action: TrayAction, cx: &mut App) {
         TrayRoute::AddTaskSilently(title) => {
             if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
                 app.update(cx, |app, cx| app.quick_add_task_title(&title, cx));
+            }
+        }
+        TrayRoute::ToggleFocusPause => {
+            if let Some(app) = cx.try_global::<TrayRuntime>().map(|r| r.app.clone()) {
+                app.update(cx, |app, cx| app.focus_toggle_play(cx));
             }
         }
         TrayRoute::ShowWindowAndStartPomodoro25 => {
@@ -287,13 +377,20 @@ mod tests {
     fn tray_menu_labels_follow_active_language() {
         let (tx, _rx) = async_channel::unbounded();
         for (lang, expected) in [
-            (Language::PtBr, ["Abrir", "Pomodoro 25m", "Sair"]),
-            (Language::En, ["Open", "Pomodoro 25m", "Quit"]),
-            (Language::Es, ["Abrir", "Pomodoro 25m", "Salir"]),
+            (
+                Language::PtBr,
+                ["Abrir", "Nova tarefa", "Pomodoro 25m", "Sair"],
+            ),
+            (Language::En, ["Open", "New task", "Pomodoro 25m", "Quit"]),
+            (
+                Language::Es,
+                ["Abrir", "Nueva tarea", "Pomodoro 25m", "Salir"],
+            ),
         ] {
             let tray = TazkTray {
                 tx: tx.clone(),
                 language: lang,
+                status: TrayStatus::default(),
             };
             let labels: Vec<String> = tray
                 .menu()
@@ -313,6 +410,7 @@ mod tests {
         let tray = TazkTray {
             tx,
             language: Language::PtBr,
+            status: TrayStatus::default(),
         };
         assert_eq!(tray.icon_name(), "");
         let pixmaps = tray.icon_pixmap();
@@ -334,10 +432,38 @@ mod tests {
     fn tray_action_routing_matches_spec() {
         assert_eq!(route_tray_action(TrayAction::Open), TrayRoute::ShowWindow);
         assert_eq!(
+            route_tray_action(TrayAction::NewTask),
+            TrayRoute::ShowWindowAndNewTask
+        );
+        assert_eq!(
+            route_tray_action(TrayAction::ToggleFocusPause),
+            TrayRoute::ToggleFocusPause
+        );
+        assert_eq!(
             route_tray_action(TrayAction::StartPomodoro),
             TrayRoute::ShowWindowAndStartPomodoro25
         );
         assert_eq!(route_tray_action(TrayAction::Quit), TrayRoute::Quit);
+    }
+
+    #[test]
+    fn build_tray_status_reflects_focus_phase() {
+        let mut engine = FocusTimerEngine::default();
+        assert_eq!(
+            build_tray_status(&engine, Language::En),
+            TrayStatus::default()
+        );
+
+        start_pomodoro_25(&mut engine, 0);
+        let running = build_tray_status(&engine, Language::En);
+        assert!(running.focus_can_pause);
+        assert!(running.focus_is_running);
+        assert!(running.focus_label.unwrap().contains("25:00"));
+
+        engine.toggle_play_pause(1_000);
+        let paused = build_tray_status(&engine, Language::En);
+        assert!(paused.focus_can_pause);
+        assert!(!paused.focus_is_running);
     }
 
     #[test]

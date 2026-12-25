@@ -119,6 +119,9 @@ pub struct Strings {
     pub settings_close_to_tray: &'static str,
     pub settings_autostart: &'static str,
     pub tray_open: &'static str,
+    pub tray_new_task: &'static str,
+    pub tray_pause: &'static str,
+    pub tray_resume: &'static str,
     pub tray_pomodoro: &'static str,
     pub tray_quit: &'static str,
     pub round_square: &'static str,
@@ -318,6 +321,9 @@ pub fn strings(lang: Language) -> Strings {
             settings_close_to_tray: "Fechar para a bandeja ao clicar em X",
             settings_autostart: "Iniciar automaticamente com o sistema",
             tray_open: "Abrir",
+            tray_new_task: "Nova tarefa",
+            tray_pause: "Pausar foco",
+            tray_resume: "Retomar foco",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Sair",
             round_square: "Reto",
@@ -528,6 +534,9 @@ pub fn strings(lang: Language) -> Strings {
             settings_close_to_tray: "Close to tray when clicking X",
             settings_autostart: "Start automatically on login",
             tray_open: "Open",
+            tray_new_task: "New task",
+            tray_pause: "Pause focus",
+            tray_resume: "Resume focus",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Quit",
             round_square: "Square",
@@ -738,6 +747,9 @@ pub fn strings(lang: Language) -> Strings {
             settings_close_to_tray: "Cerrar a la bandeja al hacer clic en X",
             settings_autostart: "Iniciar automáticamente con el sistema",
             tray_open: "Abrir",
+            tray_new_task: "Nueva tarea",
+            tray_pause: "Pausar enfoque",
+            tray_resume: "Reanudar enfoque",
             tray_pomodoro: "Pomodoro 25m",
             tray_quit: "Salir",
             round_square: "Recto",
@@ -854,6 +866,9 @@ mod tests {
             assert!(!s.habit_per_week_short.is_empty());
             assert!(!s.habit_per_week_long.is_empty());
             assert!(!s.tray_open.is_empty());
+            assert!(!s.tray_new_task.is_empty());
+            assert!(!s.tray_pause.is_empty());
+            assert!(!s.tray_resume.is_empty());
             assert!(!s.tray_pomodoro.is_empty());
             assert!(!s.tray_quit.is_empty());
             assert!(!s.round_square.is_empty());
